@@ -246,7 +246,7 @@ function vWelcome(){return`<div class="welcome"><img src="data:image/jpeg;base64
 
 function stItem(j){const c=calc(j),cl=C(j.client);const dl=j.deadline&&isActive(j)?days(j.deadline):null;
   return`<button class="item" data-a="job" data-id="${j.id}"><div class="sp"><div class="t">${esc(j.title||'(bez nazwy)')}${j.seasonal?' <span class="pill s1">sezonowy</span>':''}</div>
-  <div class="m">${esc(T(j.type).name)}${cl?' · '+esc(cl.name):''}${j.deadline?' · <span class="'+(dl!==null&&dl<0?'bad':dl!==null&&dl<=3?'warn':'')+'">'+fdate(j.deadline)+'</span>':''}</div></div>
+  <div class="m">${esc(T(j.type).name)}${cl?' · '+esc(cl.name):''}${j.quoteBy&&(j.status==='Wycena'||j.status==='Zapytanie')?' · wycenił(a): '+esc(uname(j.quoteBy)):''}${j.deadline?' · <span class="'+(dl!==null&&dl<0?'bad':dl!==null&&dl<=3?'warn':'')+'">'+fdate(j.deadline)+'</span>':''}</div></div>
   <div class="r"><span class="pill ${ST_CLS[j.status]||''}">${esc(j.status)}</span><div style="margin-top:4px">${c.price?zl(c.price):'<span class="mu">bez ceny</span>'}</div>${c.price&&c.rest>0.009&&j.kind==='z'&&!DEAD.includes(j.status)?'<div class="warn">zostało '+zl(c.rest)+'</div>':''}</div></button>`}
 
 function monthKey(d){return(d||'').slice(0,7)}
@@ -328,7 +328,8 @@ function vJob(j){
    <div class="three">${fld('Szacowane godziny',`<input inputmode="decimal" data-je="h" value="${esc(est.h||'')}">`)}${fld('Stawka (zł/h)',`<input inputmode="decimal" data-je="rate" value="${esc(est.rate||'')}" placeholder="${tr?r2(tr):'np. 40'}">`)}${fld('Narzut %',`<input inputmode="decimal" data-je="margin" value="${esc(est.margin||'')}" placeholder="0">`)}</div>
    <div class="row"><div class="sp">Wychodzi: <b id="sug">${zl(sug)}</b></div><button class="btn s" data-a="usesug">Ustaw jako cenę</button></div>
    <div style="margin-top:12px">${fld('Cena uzgodniona z klientem (zł)',`<input inputmode="decimal" data-jf="price" value="${esc(j.price||'')}" style="font-size:18px;font-weight:700">`)}</div>
-   ${j.kind==='z'?'<button class="btn s" data-a="quote">Wycena dla klienta (wiadomość / wydruk)</button>':''}
+   ${j.priceBy||j.quoteBy?`<div class="sm" style="margin:-4px 0 10px">${j.priceBy?`Cenę ustalił(a): <b><span class="dot" style="background:${ucol(j.priceBy)}"></span> ${esc(uname(j.priceBy))}</b>`:''}${j.priceBy&&j.quoteBy?' · ':''}${j.quoteBy?`Wycenę ${esc(j.quoteNo||'')} przygotował(a): <b><span class="dot" style="background:${ucol(j.quoteBy)}"></span> ${esc(uname(j.quoteBy))}</b>, ${ftime(j.quoteAt)}`:''}</div>`:''}
+   ${j.kind==='z'?'<button class="btn s" data-a="quote">Wycena dla klienta (PDF / wiadomość)</button>':''}
   </div>
 
   <div class="card"><div class="row"><h3 class="sp">Zużyte materiały</h3><button class="btn s" data-a="use" data-id="job">+ Z magazynu</button></div>
@@ -687,7 +688,7 @@ function dlgQuote(j){if(!num(j.price))return toast('Najpierw wpisz cenę uzgodni
   <div class="row" style="margin-top:12px"><button class="btn" data-a="close">Zamknij</button></div>`,o=>{
    const opts=()=>({split:mv(o,'split').checked,dep:num(mv(o,'dep').value),days:Math.round(num(mv(o,'days').value)),note:mv(o,'note').value.trim(),no:quoteNo(j)});
    mv(o,'dep').oninput=()=>mv(o,'txt').value=quoteText(j,num(mv(o,'dep').value));
-   const sent=how=>{const op=opts();j.quoteDep=op.dep||'';j.quoteNote=op.note;j.quoteSplit=op.split;if(j.status==='Zapytanie')j.status='Wycena';touch(j);act(`przygotował(a) wycenę ${op.no} (${how}) → ${j.title}`,j.id,null,{quiet:true});V.keep=true;render()};
+   const sent=how=>{const op=opts();j.quoteDep=op.dep||'';j.quoteNote=op.note;j.quoteSplit=op.split;j.quoteBy=ME;j.quoteAt=Date.now();if(j.status==='Zapytanie')j.status='Wycena';touch(j);act(`przygotował(a) wycenę ${op.no} (${how}) → ${j.title}`,j.id,null,{quiet:true});V.keep=true;render()};
    o.querySelector('#cp').onclick=()=>{const t=mv(o,'txt');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>toast('Skopiowane. Wklej klientowi w Messengerze.'),()=>{document.execCommand('copy');toast('Skopiowane.')});sent('tekst')};
    o.querySelector('#pdf').onclick=async e=>{const btn=e.currentTarget;{const op0=opts();if(op0.split){const sm=planSum(j)+num((j.est||{}).mat);if(sm>num(j.price))toast('Uwaga: materiały są droższe niż cena')}}btn.disabled=true;btn.textContent='Robię PDF…';
     try{const op=opts();const blob=await makePDF(j,op);const name=`Wycena ${op.no.replace(/\//g,'-')} ${(j.title||'').replace(/[^\p{L}\d ]/gu,'').slice(0,40)}.pdf`.replace(/\s+/g,' ');
@@ -720,7 +721,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'flu':V.f.lu=id;render();break;
   case'clrneed':V.f.need={};render();break;
   case'status':if(j&&j.status!==id){const old=j.status;j.status=id;if(DONE.includes(id))j.doneAt=j.doneAt||today();else j.doneAt='';autoEwid(j);touch(j);V.keep=true;act(`zmienił(a) status: ${old} → ${id} · ${j.title}`,j.id)}break;
-  case'usesug':if(j){const t=$('#sug').textContent;const v=num(t.replace(/[^\d,.-]/g,''));j.price=r2(v);touch(j);V.keep=true;act(`ustalił(a) cenę ${zl(v)} → ${j.title}`,j.id)}break;
+  case'usesug':if(j){const t=$('#sug').textContent;const v=num(t.replace(/[^\d,.-]/g,''));j.price=r2(v);j.priceBy=ME;touch(j);V.keep=true;act(`ustalił(a) cenę ${zl(v)} → ${j.title}`,j.id)}break;
   case'quote':dlgQuote(j);break;
   case'plan':dlgPlan(j);break;
   case'delplan':if(j){const p=j.plan.find(x=>x.id===id);j.plan=j.plan.filter(x=>x.id!==id);touch(j);V.keep=true;act(`usunął(ęła) z wyceny: ${p.label} · ${j.title}`,j.id,null,{quiet:true});render()}break;
@@ -774,7 +775,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.a==='import'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const s=JSON.parse(x);if(s.partial){ask('Dopisać '+(s.jobs||[]).length+' pozycji z pliku do obecnych danych?',()=>{COLS.forEach(c=>(s[c]||[]).forEach(rec=>{if(!S[c].some(y=>y.id===rec.id))S[c].push(touch(rec))}));log('dopisał(a) dane z pliku: '+(s.label||''));save();render();toast('Dopisano')});return}if(!s.v)throw 0;ask('Zastąpić obecne dane kopią z pliku?',()=>{S=fix(s);S.started=true;log('wczytał(a) kopię danych');save();render();toast('Wczytano kopię')})}catch(err){toast('To nie jest plik kopii Kavern Ignis')}});return}
   if(d.need){V.f.need=V.f.need||{};V.f.need[d.need]=t.value;render();return}
   const j=V.tab==='prace'&&V.id?J(V.id):null;
-  if(d.jf&&j){const k=d.jf;let v=t.type==='checkbox'?t.checked:t.value;if(k==='price'||k==='pettyAmt')v=r2(num(v));const old=j[k];if(String(old??'')===String(v))return;j[k]=v;
+  if(d.jf&&j){const k=d.jf;let v=t.type==='checkbox'?t.checked:t.value;if(k==='price'||k==='pettyAmt')v=r2(num(v));if(k==='price')j.priceBy=ME;const old=j[k];if(String(old??'')===String(v))return;j[k]=v;
     if(k==='kind'){j.status=v==='s'?'W produkcji':'Zapytanie';if(v==='s')j.client=j.client||''}
     touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
     const show=k==='price'||k==='pettyAmt'?zl(v):k==='deadline'||k==='prodDate'||k==='saleDate'?fdate(v):k==='client'?(C(v)?.name||'—'):k==='type'?T(v).name:k==='seasonal'?(v?'tak':'nie'):k==='kind'?(v==='s'?'na stan':'zamówienie'):k==='settle'?({sale:'sprzedaż',barter:'wymiana',gift:'prezent'}[v]):(String(v).length<40?v:'');
@@ -810,7 +811,7 @@ function demo(){const s=blank();s.users[0].name='Ja';s.users[1].name='Pracownik'
   s.jobs.push(j1);useMat(j1,'usage',m.a.id,220,false);useMat(j1,'usage',m.oak.id,0,true);useMat(j1,'usage',m.g10.id,40);useMat(j1,'usage',m.gas.id,1.5);useMat(j1,'usage',m.t40.id,0.3);useMat(j1,'usage',m.t120.id,0.3);useMat(j1,'usage',m.pap.id,4);useMat(j1,'usage',m.rivet.id,2);useMat(j1,'usage',m.kyd.id,0.02);useMat(j1,'usage',m.box.id,1);
   j1.petty=true;j1.pettyAmt=6;j1.prodDate=ago(6);j1.saleDate=ago(4);j1.certNo='KKI-'+j1.prodDate.slice(0,4)+'-'+j1.prodDate.slice(5,7)+j1.prodDate.slice(8,10);j1.extras=[{id:uid(),name:'Pochwa',cost:0},{id:uid(),name:'Karta produktu',cost:2}];j1.hours=[{id:uid(),who:'u1',date:ago(9),h:3,stage:'Kucie'},{id:uid(),who:'u1',date:ago(8),h:2.5,stage:'Hartowanie i odpuszczanie'},{id:uid(),who:'u2',date:ago(7),h:2,stage:'Szlifowanie'},{id:uid(),who:'u1',date:ago(6),h:2,stage:'Rękojeść'},{id:uid(),who:'u2',date:ago(6),h:1,stage:'Pochwa'}];j1.pays=[{id:uid(),label:'Sprzedaż',amt:450,date:ago(4),how:'BLIK',by:'u1'}];
   const j2=job({title:'Nóż kuchenny szef 20 cm',type:'noz',kind:'z',client:c1.id,status:'Wycena',deadline:ago(-21),desc:'Klient chce szefa ok. 20 cm głowni, rękojeść heban + mosiądz, bez pochwy, w pudełku.',params:{'Gatunek stali':'N690','Długość głowni (cm)':'20','Rękojeść':'heban','Przekładki':'mosiądz'},est:{mat:'',ext:'',h:'10',margin:''}});
-  j2.plan=[[m.d,300,true],[m.eb,0,true],[m.br,40,false],[m.gas,2,false],[m.t40,0.4,false],[m.t120,0.4,false],[m.pap,5,false],[m.box,1,false]].map(([mm,a,w])=>({id:uid(),matId:mm.id,label:matLabel(mm),amount:w?num(mm.L):a,unit:mm.mode==='piece'?'mm':mm.unit,whole:w,cost:r2(priceCost(mm,a,w))}));
+  s.settings.qseq={[today().slice(0,4)]:1};j2.quoteBy='u2';j2.quoteAt=Date.now()-36e5*3;j2.quoteNo='W/2026/001';j2.priceBy='u2';j2.price=620;j2.plan=[[m.d,300,true],[m.eb,0,true],[m.br,40,false],[m.gas,2,false],[m.t40,0.4,false],[m.t120,0.4,false],[m.pap,5,false],[m.box,1,false]].map(([mm,a,w])=>({id:uid(),matId:mm.id,label:matLabel(mm),amount:w?num(mm.L):a,unit:mm.mode==='piece'?'mm':mm.unit,whole:w,cost:r2(priceCost(mm,a,w))}));
   const j3=job({title:'Lunule i sopelki – komplet 5 szt.',type:'kute',kind:'z',client:c2.id,status:'W realizacji',deadline:ago(-6),price:350,params:{'Materiał':'stal miękka','Wymiary':'ok. 6–8 cm','Wykończenie':'wosk'},desc:'Ozdoby inspirowane dawną symboliką, na rzemieniu.'});
   s.jobs.push(j3);useMat(j3,'usage',m.k10.id,450);useMat(j3,'usage',m.coal.id,6);j3.hours=[{id:uid(),who:'u1',date:ago(2),h:3,stage:'Kucie'},{id:uid(),who:'u2',date:ago(1),h:2,stage:'Wykańczanie'}];j3.pays=[{id:uid(),label:'Zaliczka',amt:100,date:ago(5),how:'Przelew',by:'u1'}];j3.by='u2';
   const j4=job({title:'Spawanie TIG – miedziana rynna',type:'spaw',kind:'z',client:c3.id,status:'Gotowe do odbioru',deadline:ago(-1),price:200,params:{'Zakres prac':'zespawanie 3 łączeń rynny','Materiał':'miedź 0,6 mm','Metoda (TIG…)':'TIG'}});
