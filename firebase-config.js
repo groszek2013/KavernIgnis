@@ -7,4 +7,4 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "78390266974",
   appId: "1:78390266974:web:df2129bf4e09c1446f78cf"
 };
-// window.KAVERN_USERS = [{email:'...',name:'Ja'},{email:'...',name:'Pracownik'}];
+window.KAVERN_USERS = [{email:'pysioo0018@gmail.com'}];
