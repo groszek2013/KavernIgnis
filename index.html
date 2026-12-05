@@ -82,6 +82,8 @@ tr.tot td{font-weight:700;border-bottom:0}
 .match{border-color:var(--ok)}
 .hint{font-size:12px;color:var(--mu);margin-top:-4px;margin-bottom:10px}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em;text-align:left!important}.stack td::before{content:attr(data-l);float:left;width:7em;margin-left:-7.5em;color:var(--mu);font-size:12px}.stack td[colspan]{padding-left:0}.stack td[colspan]::before{content:none}}
+.jtabs{display:flex;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px;position:sticky;top:calc(59px + env(safe-area-inset-top));z-index:4}.jtabs button{flex:1;padding:10px 4px;border-radius:9px;color:var(--mu);font-weight:600;font-size:14px}.jtabs button.on{background:#3a1d10;color:var(--em2)}
+nav.bot button{font-size:10.5px}
 #print{display:none}
 @media print{body{background:#fff;color:#000;padding:0}header.top,nav.bot,main,.ov,.toast{display:none!important}#print{display:block;font:14px/1.5 Georgia,serif;color:#000;padding:20px}#print table td{border-color:#ccc}}
 </style>
@@ -218,12 +220,13 @@ function doneDate(j){return j.doneAt||''}
 
 // ---------- ikony ----------
 const IC={
+ wyceny:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h4"/></svg>',
  pulpit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>',
  prace:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/><path d="M4 21h9"/></svg>',
  magazyn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-4 9 4-9 4zM3 12l9 4 9-4M3 16l9 4 9-4"/></svg>',
  klienci:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>',
  wiecej:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'};
-const TABS=[['pulpit','Pulpit'],['prace','Prace'],['magazyn','Magazyn'],['klienci','Klienci'],['wiecej','Więcej']];
+const TABS=[['pulpit','Pulpit'],['wyceny','Wyceny'],['prace','Prace'],['magazyn','Magazyn'],['klienci','Klienci'],['wiecej','Więcej']];
 
 // ---------- render ----------
 function render(){
@@ -232,11 +235,11 @@ function render(){
   $('#who').innerHTML=`<span class="dot" style="background:${ucol(u.id)}"></span><b>${esc(u.name)}</b>`;
   const m=$('#main');const y=window.scrollY;
   if(!S.started){m.innerHTML=vWelcome();return}
-  m.innerHTML=V.tab==='pulpit'?vPulpit():V.tab==='prace'?(V.id?vJob(J(V.id)):vPrace()):V.tab==='magazyn'?vMag():V.tab==='klienci'?(V.id?vClient(C(V.id)):vClients()):vMore();
+  m.innerHTML=V.tab==='pulpit'?vPulpit():V.tab==='prace'?(V.id?vJob(J(V.id)):vPrace()):V.tab==='wyceny'?(V.id?vJob(J(V.id)):vQuotes()):V.tab==='magazyn'?vMag():V.tab==='klienci'?(V.id?vClient(C(V.id)):vClients()):vMore();
   if(V.keep)window.scrollTo(0,y);V.keep=false;
   m.querySelectorAll('table.stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.l=h[i]||''))});
 }
-function go(tab,id){V.tab=tab;V.id=id||null;render();window.scrollTo(0,0);try{history.pushState({tab,id},'')}catch(e){}}
+function go(tab,id,jt){if(id!==V.id)V.jt=jt||null;V.tab=tab;V.id=id||null;render();window.scrollTo(0,0);try{history.pushState({tab,id},'')}catch(e){}}
 window.addEventListener('popstate',e=>{if($('.ov')){closeModal();return}const s=e.state||{tab:'pulpit'};V.tab=s.tab;V.id=s.id||null;render()});
 
 function vWelcome(){return`<div class="welcome"><img src="data:image/jpeg;base64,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" alt=""><h2 class="disp" style="font-size:26px;margin-top:18px">Kavern Ignis</h2>
@@ -261,7 +264,7 @@ function vPulpit(){
   const asks=act.filter(j=>j.status==='Zapytanie'||j.status==='Wycena');
   const stock=jobsOf(j=>j.kind==='s'&&(j.status==='Na stanie'||j.status==='Zarezerwowane'));
   const rr=avgRate();
-  return`<div class="row" style="margin-bottom:12px"><button class="btn p" data-a="newjob">+ Nowa praca</button><button class="btn" data-a="newmat">+ Materiał</button><button class="btn" data-a="newclient">+ Klient</button></div>
+  return`<div class="row" style="margin-bottom:12px"><button class="btn p" data-a="newquote">+ Wycena</button><button class="btn" data-a="newjob">+ Praca</button><button class="btn" data-a="newmat">+ Materiał</button><button class="btn" data-a="newclient">+ Klient</button></div>
   <div class="grid">
    <div class="stat"><div class="l">W toku</div><div class="v">${act.filter(j=>j.status!=='Zapytanie'&&j.status!=='Wycena').length}</div><div class="s">${asks.length} zapytań i wycen</div></div>
    ${num(S.settings.limitQ)?`<button class="stat" data-a="more" data-id="ew" style="text-align:left"><div class="l">Limit kwartału (ewidencja)</div><div class="v ${qSum(qOf(today()))>=num(S.settings.limitQ)*.8?'warn':''}">${Math.round(qSum(qOf(today()))/num(S.settings.limitQ)*100)}%</div><div class="s">${zl(qSum(qOf(today())))} z ${zl(S.settings.limitQ)}</div></button>`:''}
@@ -270,7 +273,7 @@ function vPulpit(){
    <div class="stat"><div class="l">Zysk z zakończonych w tym miesiącu</div><div class="v ${prof<0?'bad':''}">${zl(prof)}</div><div class="s">${done.length} prac${rr!==null?' · Twoja stawka ok. '+zl(rr)+'/h':''}</div></div>
   </div>
   <div class="card"><h3>Najbliższe terminy</h3>${dl.length?dl.map(stItem).join(''):'<div class="empty">Brak prac z terminem.</div>'}</div>
-  ${asks.length?`<div class="card"><h3>Czeka na wycenę lub decyzję klienta</h3>${asks.map(stItem).join('')}</div>`:''}
+  ${asks.length?`<div class="card"><h3>Czeka na wycenę lub decyzję klienta</h3>${asks.map(qItem).join('')}</div>`:''}
   ${stock.length?`<div class="card"><h3>Gotowe na stanie (${stock.length})</h3>${stock.map(stItem).join('')}</div>`:''}
   <div class="card"><h3>Ostatnie zmiany</h3>${logList(S.log.slice(-6).reverse())}<button class="btn s" data-a="more" data-id="log" style="margin-top:6px">Cała historia zmian</button></div>`}
 
@@ -278,9 +281,21 @@ function logList(arr){if(!arr.length)return'<div class="empty">Jeszcze nic się 
   return arr.map(e=>`<div class="log"><span class="dot" style="background:${ucol(e.by)};margin-top:6px"></span><div class="sp"><b>${esc(uname(e.by))}</b> ${esc(e.text)}${e.ref&&J(e.ref)&&V.id!==e.ref?` <button class="em sm" data-a="job" data-id="${e.ref}">otwórz</button>`:''}</div><div class="w">${ftime(e.t)}</div></div>`).join('')}
 
 // ---------- prace ----------
+function qItem(j){const cl=C(j.client);return`<button class="item" data-a="qjob" data-id="${j.id}"><div class="sp"><div class="t">${esc(j.title||'(bez nazwy)')}</div>
+  <div class="m">${cl?esc(cl.name):'bez klienta'}${j.quoteNo?' · '+esc(j.quoteNo):''}${j.quoteBy?' · '+esc(uname(j.quoteBy))+', '+ftime(j.quoteAt):''}</div></div>
+  <div class="r"><span class="pill ${ST_CLS[j.status]||''}">${j.status==='Zapytanie'?'Do wyceny':j.status==='Wycena'?'Wysłana':esc(j.status)}</span><div style="margin-top:4px">${num(j.price)?zl(j.price):'<span class="mu">bez ceny</span>'}</div></div></button>`}
+function vQuotes(){const f=V.f.fq||'do';
+  const F={do:j=>j.kind==='z'&&j.status==='Zapytanie',wys:j=>j.kind==='z'&&j.status==='Wycena',ok:j=>j.kind==='z'&&j.quoteNo&&!['Zapytanie','Wycena','Odrzucone'].includes(j.status),odr:j=>j.kind==='z'&&j.status==='Odrzucone'};
+  const L=jobsOf(F[f]).sort((a,b)=>(b.quoteAt||b.created||0)-(a.quoteAt||a.created||0));
+  const cnt=k=>jobsOf(F[k]).length,sent=jobsOf(F.wys).reduce((a,j)=>a+num(j.price),0);
+  return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Wyceny</h2><button class="btn p" data-a="newquote">+ Nowa wycena</button></div>
+  <div class="grid"><div class="stat"><div class="l">Do wyceny</div><div class="v">${cnt('do')}</div><div class="s">zapytania od klientów</div></div><div class="stat"><div class="l">Wysłane, czekają na decyzję</div><div class="v">${cnt('wys')}</div><div class="s">razem ${zl(sent)}</div></div></div>
+  <div class="chips">${[['do','Do wyceny'],['wys','Wysłane'],['ok','Zaakceptowane'],['odr','Odrzucone']].map(([k,n])=>`<button class="chip ${f===k?'on':''}" data-a="fq" data-id="${k}">${n} · ${cnt(k)}</button>`).join('')}</div>
+  ${L.map(qItem).join('')||`<div class="empty">${f==='do'?'Brak zapytań. Nowe zapytanie od klienta dodasz przyciskiem „+ Nowa wycena”.':'Nic tu nie ma.'}</div>`}
+  <div class="hint" style="margin-top:12px">Kiedy klient się zgodzi, zmień status na „Uzgodnione”. Praca przejdzie wtedy do zakładki Prace, a wycena zostanie tutaj w „Zaakceptowanych”.</div>`}
 function vPrace(){
   const f=V.f.prace||'akt',q=(V.f.q||'').toLowerCase();
-  const F={akt:j=>isActive(j)&&j.kind==='z',zap:j=>j.status==='Zapytanie'||j.status==='Wycena',stan:j=>j.kind==='s'&&!DONE.includes(j.status),kon:j=>DONE.includes(j.status)||DEAD.includes(j.status),all:()=>true};
+  const F={akt:j=>isActive(j)&&j.kind==='z'&&j.status!=='Zapytanie'&&j.status!=='Wycena',zap:j=>j.status==='Zapytanie'||j.status==='Wycena',stan:j=>j.kind==='s'&&!DONE.includes(j.status),kon:j=>DONE.includes(j.status)||DEAD.includes(j.status),all:()=>true};
   let L=jobsOf(F[f]).filter(j=>!q||(j.title+' '+(C(j.client)?.name||'')+' '+T(j.type).name+' '+Object.values(j.params||{}).join(' ')).toLowerCase().includes(q));
   L.sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')||(b.upd-a.upd));
   if(f==='kon')L.sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
@@ -300,10 +315,15 @@ function vJob(j){
   const est=j.est||{};const sug=sugPrice(j);
   const byU=Object.entries(c.byU).map(([u,h])=>`${esc(uname(u))}: ${nf(h)} h`).join(' · ');
   const jl=S.log.filter(e=>e.ref===j.id).slice(-12).reverse();
-  return`<button class="back" data-a="back">‹ Prace</button>
+  const jt=V.jt||(j.kind==='z'&&(j.status==='Zapytanie'||j.status==='Wycena')?'w':DONE.includes(j.status)?'s':'r');
+  const jtabs=[['w','1. Wycena'],['r','2. Realizacja'],['s','3. Rozliczenie']];
+  return`<button class="back" data-a="back">‹ ${V.tab==='wyceny'?'Wyceny':'Prace'}</button>
   <div class="card">
    <input data-jf="title" value="${esc(j.title)}" placeholder="Nazwa" style="font-size:19px;font-weight:700;margin-bottom:10px">
-   <div class="chips" style="flex-wrap:wrap">${sts.map(s=>`<button class="chip ${j.status===s?'on':''}" data-a="status" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+   <div class="chips" style="flex-wrap:wrap;margin-bottom:0">${sts.map(s=>`<button class="chip ${j.status===s?'on':''}" data-a="status" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+  </div>
+  <div class="jtabs">${jtabs.map(([k,n])=>`<button class="${jt===k?'on':''}" data-a="jt" data-id="${k}">${n}</button>`).join('')}</div>
+  ${jt==='w'?`<div class="card">
    <div class="two">
     ${fld('Rodzaj',`<select data-jf="type">${opt(S.types.map(x=>[x.id,x.name]),j.type)}</select>`)}
     ${fld('Dla kogo',`<select data-jf="kind">${opt([['z','Zamówienie klienta'],['s','Na stan / do sprzedaży']],j.kind)}</select>`)}
@@ -332,7 +352,8 @@ function vJob(j){
    ${j.kind==='z'?'<button class="btn s" data-a="quote">Wycena dla klienta (PDF / wiadomość)</button>':''}
   </div>
 
-  <div class="card"><div class="row"><h3 class="sp">Zużyte materiały</h3><button class="btn s" data-a="use" data-id="job">+ Z magazynu</button></div>
+  <button class="btn full" data-a="jt" data-id="r" style="margin-bottom:12px">Dalej: realizacja ›</button>`:''}
+  ${jt==='r'?`<div class="card"><div class="row"><h3 class="sp">Zużyte materiały</h3><button class="btn s" data-a="use" data-id="job">+ Z magazynu</button></div>
    ${(j.usage||[]).length?`<table>${j.usage.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${u.unit==='mm'?(u.whole?'cały kawałek':nf(u.amount)+' mm'):nf(u.amount)+' '+esc(u.unit)}${u.note?' · '+esc(u.note):''} · ${esc(uname(u.by))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unuse" data-id="${u.id}" title="Cofnij do magazynu">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem</td><td class="n">${zl(c.mat)}</td><td></td></tr></table>`:'<div class="empty">Dodaj stal, rękojeść, gaz, taśmy, papiery… Ilość zejdzie z magazynu.</div>'}
   </div>
 
@@ -351,7 +372,8 @@ function vJob(j){
    ${(j.hours||[]).length?`<table>${j.hours.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(h=>`<tr><td><span class="dot" style="background:${ucol(h.who)}"></span> ${esc(uname(h.who))}<div class="sm mu">${fdate(h.date)}${h.stage?' · '+esc(h.stage):''}${h.note?' · '+esc(h.note):''}</div></td><td class="n">${nf(h.h)} h</td><td class="n"><button class="x" data-a="delh" data-id="${h.id}">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem<div class="sm mu" style="font-weight:400">${byU}</div></td><td class="n">${nf(c.hours)} h</td><td></td></tr></table>`:'<div class="empty">Wpisuj godziny po każdym dniu pracy, z etapem albo bez.</div>'}
   </div>
 
-  ${j.kind==='z'||c.price?`<div class="card"><div class="row"><h3 class="sp">Płatności</h3><button class="btn s" data-a="pay" data-id="Zaliczka">+ Zaliczka</button><button class="btn s" data-a="pay" data-id="Dopłata">+ Wpłata</button></div>
+  <button class="btn full" data-a="jt" data-id="s" style="margin-bottom:12px">Dalej: rozliczenie ›</button>`:''}
+  ${jt==='s'?`${j.kind==='z'||c.price?`<div class="card"><div class="row"><h3 class="sp">Płatności</h3><button class="btn s" data-a="pay" data-id="Zaliczka">+ Zaliczka</button><button class="btn s" data-a="pay" data-id="Dopłata">+ Wpłata</button></div>
    ${(j.pays||[]).length?`<table>${j.pays.map(p=>`<tr><td>${esc(p.label)}<div class="sm mu">${fdate(p.date)}${p.how?' · '+esc(p.how):''} · ${esc(uname(p.by))}</div></td><td class="n">${zl(p.amt)}</td><td class="n"><button class="x" data-a="delpay" data-id="${p.id}">×</button></td></tr>`).join('')}</table>`:''}
    <div class="row" style="margin-top:8px"><span class="sp">Wpłacono ${zl(c.paid)}</span><b class="${c.rest>0.009?'warn':'ok'}">${c.price?(c.rest>0.009?'zostało '+zl(c.rest):'rozliczone'):'ustal cenę'}</b></div></div>`:''}
 
@@ -376,7 +398,7 @@ function vJob(j){
    <div class="hint">Data sprzedaży trafia do ewidencji sprzedaży (Więcej → Ewidencja). Wpisuje się sama przy statusie „${j.kind==='s'?'Sprzedane':'Rozliczone'}”.</div>
   </div>
   <div class="card"><h3>Historia tej pracy</h3>${logList(jl)}</div>
-  <div class="row" style="margin-bottom:20px"><button class="btn d s" data-a="deljob">Usuń pracę</button><span class="sp"></span><span class="sm mu">Dodał(a): ${esc(uname(j.created_by||j.by))}</span></div>`}
+  <div class="row" style="margin-bottom:20px"><button class="btn d s" data-a="deljob">Usuń pracę</button><span class="sp"></span><span class="sm mu">Dodał(a): ${esc(uname(j.created_by||j.by))}</span></div>`:''}`}
 
 // ---------- magazyn ----------
 function vMag(){
@@ -494,11 +516,11 @@ function modal(html,mount){closeModal();const o=document.createElement('div');o.
 function closeModal(){document.querySelectorAll('.ov').forEach(x=>x.remove())}
 function mv(o,n){return o.querySelector(`[name="${n}"]`)}
 
-function dlgJob(clientId){
-  modal(`<h2>Nowa praca</h2>
+function dlgJob(clientId,quote){
+  modal(`<h2>${quote?'Nowa wycena':'Nowa praca'}</h2>
   ${fld('Rodzaj',`<select name="type">${opt(S.types.map(x=>[x.id,x.name]),'')}</select>`)}
   ${fld('Nazwa',`<input name="title" autofocus placeholder="np. lunula kuta, nóż kuchenny, spawanie bramy">`)}
-  ${fld('Dla kogo',`<select name="kind">${opt([['z','Zamówienie klienta'],['s','Na stan / do sprzedaży']],'z')}</select>`)}
+  ${quote?'<input type="hidden" name="kind" value="z">':fld('Dla kogo',`<select name="kind">${opt([['z','Zamówienie klienta'],['s','Na stan / do sprzedaży']],'z')}</select>`)}
   <div id="cl">${fld('Klient',`<select name="client"><option value="">— nowy lub bez klienta —</option>${opt(live('clients').sort((a,b)=>a.name.localeCompare(b.name)).map(x=>[x.id,x.name]),clientId||'')}</select>`)}
   <div id="nc">${fld('Nowy klient (imię, opcjonalnie)',`<input name="ncl">`)}${fld('Skąd',`<select name="src"><option value="">—</option>${opt(SOURCES,'')}</select>`)}</div></div>
   <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Utwórz</button></div>`,o=>{
@@ -508,7 +530,7 @@ function dlgJob(clientId){
       const title=mv(o,'title').value.trim()||T(type).name;
       if(kind==='z'&&!client&&mv(o,'ncl').value.trim()){const c=touch({id:uid(),name:mv(o,'ncl').value.trim(),source:mv(o,'src').value,created:Date.now()});S.clients.push(c);client=c.id;log('dodał(a) klienta: '+c.name)}
       const j=touch({id:uid(),title,type,kind,client,status:kind==='z'?'Zapytanie':'W produkcji',petty:!!T(type).pettyOn,pettyAmt:T(type).petty||0,params:{},usage:[],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:ME});
-      S.jobs.push(j);closeModal();act('dodał(a) pracę: '+title,j.id);go('prace',j.id)}});
+      S.jobs.push(j);closeModal();act((quote?'dodał(a) zapytanie do wyceny: ':'dodał(a) pracę: ')+title,j.id);go(quote?'wyceny':'prace',j.id,quote?'w':null)}});
 }
 function dlgClient(forJob){modal(`<h2>Nowy klient</h2>${fld('Imię i nazwisko / nazwa',`<input name="name" autofocus>`)}<div class="two">${fld('Telefon',`<input name="phone" type="tel">`)}${fld('Skąd przyszedł',`<select name="source"><option value="">—</option>${opt(SOURCES,'')}</select>`)}</div>${fld('Inny kontakt',`<input name="contact" placeholder="Messenger, Instagram, e-mail…">`)}
  <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{o.querySelector('#ok').onclick=()=>{const n=mv(o,'name').value.trim();if(!n)return toast('Wpisz imię lub nazwę');
@@ -701,7 +723,7 @@ function dlgQuote(j){if(!num(j.price))return toast('Najpierw wpisz cenę uzgodni
     btn.disabled=false;btn.textContent='PDF z logo – wyślij klientowi'}})}
 
 // ---------- zdarzenia ----------
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;const a=b.dataset.a,id=b.dataset.id;const j=V.tab==='prace'&&V.id?J(V.id):null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;const a=b.dataset.a,id=b.dataset.id;const j=(V.tab==='prace'||V.tab==='wyceny')&&V.id?J(V.id):null;
   const ov=b.closest('.ov');const mat=ov&&ov.dataset.mat?M(ov.dataset.mat):null;
   switch(a){
   case'tab':go(id);break;
@@ -715,6 +737,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'newmat':dlgMat();break;
   case'newpack':dlgPack();break;
   case'job':closeModal();go('prace',id);break;
+  case'qjob':closeModal();go('wyceny',id,'w');break;
+  case'jt':V.jt=id;render();window.scrollTo(0,0);break;
+  case'fq':V.f.fq=id;render();break;
+  case'newquote':dlgJob(null,true);break;
   case'client':go('klienci',id);break;
   case'mat':dlgMatView(M(id));break;
   case'more':go('wiecej',id||null);break;
@@ -776,7 +802,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.a==='q2'){V.f.q2=t.value;render();return}
   if(d.a==='import'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const s=JSON.parse(x);if(s.partial){ask('Dopisać '+(s.jobs||[]).length+' pozycji z pliku do obecnych danych?',()=>{COLS.forEach(c=>(s[c]||[]).forEach(rec=>{if(!S[c].some(y=>y.id===rec.id))S[c].push(touch(rec))}));log('dopisał(a) dane z pliku: '+(s.label||''));save();render();toast('Dopisano')});return}if(!s.v)throw 0;ask('Zastąpić obecne dane kopią z pliku?',()=>{S=fix(s);S.started=true;log('wczytał(a) kopię danych');save();render();toast('Wczytano kopię')})}catch(err){toast('To nie jest plik kopii Kavern Ignis')}});return}
   if(d.need){V.f.need=V.f.need||{};V.f.need[d.need]=t.value;render();return}
-  const j=V.tab==='prace'&&V.id?J(V.id):null;
+  const j=(V.tab==='prace'||V.tab==='wyceny')&&V.id?J(V.id):null;
   if(d.jf&&j){const k=d.jf;let v=t.type==='checkbox'?t.checked:t.value;if(k==='price'||k==='pettyAmt')v=r2(num(v));if(k==='price')j.priceBy=ME;const old=j[k];if(String(old??'')===String(v))return;j[k]=v;
     if(k==='kind'){j.status=v==='s'?'W produkcji':'Zapytanie';if(v==='s')j.client=j.client||''}
     touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
