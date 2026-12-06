@@ -194,7 +194,7 @@ const DEMO=location.hash==='#demo';
 const KEY='kavern-v1'+(DEMO?'-demo':'');
 
 // ---------- słowniki ----------
-const COLS=['clients','mats','jobs','buys','sales'];
+const COLS=['clients','mats','jobs','buys','sales','sched'];
 const DEF_CATS=[['stal','Stal','piece',0,'Metale'],['mosiadz','Mosiądz','piece',0,'Metale'],['miedz','Miedź','piece',0,'Metale'],['metale','Inne metale','piece',0,'Metale'],['drewno','Drewno','piece',0,'Drewno'],['kydex','Kydex','piece',0,'Pochwy'],['skora','Skóra','piece',0,'Pochwy'],['scierne','Pasy na szlifierkę','qty',1,'Materiały ścierne'],['arkusze','Arkusze ścierne','qty',1,'Materiały ścierne'],['paliwo','Opał i gaz','qty',1,'Opał i gaz'],['zywica','Żywica epoksydowa','qty',0,'Żywice i chemia'],['chemia','Chemia','qty',1,'Żywice i chemia'],['spaw','Materiały spawalnicze','qty',1,'Spawanie'],['akcesoria','Piny, nity, śruby','qty',0,'Drobne elementy'],['opakowania','Opakowania (pudełka, karty)','qty',0,'Opakowania'],['inne','Inne','qty',0,'Inne']];
 const defCats=()=>DEF_CATS.map(([id,name,mode,ws,group])=>({id,name,mode,ws:!!ws,group}));
 const catList=()=>S.cats&&S.cats.length?S.cats:defCats();
@@ -236,7 +236,7 @@ function defTypes(){return[
  {id:'spaw',name:'Usługa spawalnicza',fields:['Zakres prac','Materiał','Metoda (TIG…)']},
  {id:'obr',name:'Obróbka metali',fields:['Zakres prac','Materiał']},
  {id:'inne',name:'Inne',fields:['Opis']}]}
-function blank(){return{v:1,metaUpd:0,cats:defCats(),users:[{id:'u1',name:'Ja',email:'',rate:0},{id:'u2',name:'Pracownik',email:'',rate:0}],types:defTypes(),settings:{income:'',hours:'',stages:STAGES.slice(),limitQ:10813.5},clients:[],mats:[],jobs:[],buys:[],sales:[],log:[],started:false}}
+function blank(){return{v:1,metaUpd:0,cats:defCats(),users:[{id:'u1',name:'Ja',email:'',rate:0},{id:'u2',name:'Pracownik',email:'',rate:0}],types:defTypes(),settings:{income:'',hours:'',stages:STAGES.slice(),limitQ:10813.5},clients:[],mats:[],jobs:[],buys:[],sales:[],sched:[],log:[],started:false}}
 
 // ---------- stan ----------
 let S=load()||blank();
@@ -252,7 +252,7 @@ function fix(s){const b=blank();
     if(['kute','wypos','biz'].includes(t.id)&&!t.fields.includes(TK)){t.fields=[TK,...t.fields.filter(f=>f!=='Technika')];ch=1;(s.jobs||[]).filter(j=>j.type===t.id&&!j.del).forEach(j=>{const p=j.params=j.params||{};if(p['Technika']!==undefined){p[TK]=p['Technika'];delete p['Technika']}else if(t.id==='kute'&&!p[TK])p[TK]='kute';j.upd=Date.now()})}});if(ch)s.metaUpd=Date.now()}
   {const l2=(s.jobs||[]).find(j=>j.id==='legacy-2');if(l2&&l2.status==='Sprzedane'&&!l2.saleDate&&!l2.fix1){l2.status='Na stanie';l2.doneAt='';l2.fix1=true;l2.upd=Date.now()}}
   if(s.jobs)s.jobs=s.jobs.map(j=>j.del&&!j.purged&&j.delAt&&Date.now()-j.delAt>7*864e5?{id:j.id,del:true,purged:true,upd:Date.now()}:j);
-  for(const k in b)if(s[k]===undefined)s[k]=b[k];if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
+  for(const k in b)if(s[k]===undefined)s[k]=b[k];s.sched=s.sched.filter(e=>!(e.del&&e.delAt&&Date.now()-e.delAt>30*864e5));if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
 function save(){LS.set(KEY,JSON.stringify(S));if(window.cloudPush)cloudPush()}
 const live=c=>S[c].filter(r=>!r.del);
 const J=id=>S.jobs.find(x=>x.id===id),M=id=>S.mats.find(x=>x.id===id),C=id=>S.clients.find(x=>x.id===id);
@@ -487,7 +487,42 @@ function vOrders(){const seg=V.f.seg||'toku',fk=V.f.fk||'',q=(V.f.q||'').toLower
   ${types.length>1?HR:''}
   <input placeholder="Szukaj: nazwa, klient, stal, numer…" value="${esc(V.f.q||'')}" data-a="q" style="margin-bottom:6px">
   ${body||`<div class="empty">${seg==='wyc'?'Brak zapytań. Nowe dodasz przyciskiem „+ Wycena”.':seg==='toku'?'Nic nie jest teraz w robocie.':'Nic tu nie ma.'}</div>`}`}
-function vCal(){const cm=V.f.cm||today().slice(0,7),cd=V.f.cd||today();const first=new Date(cm+'-01T12:00'),start=(first.getDay()+6)%7,dim=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+function vCal(){const k=V.f.kal||'term';return`<div class="seg">${[['term','Terminy zleceń'],['graf','Grafik – kto kiedy jest']].map(([a,n])=>`<button class="${k===a?'on':''}" data-a="kalseg" data-id="${a}">${n}</button>`).join('')}</div>`+(k==='graf'?vGraf():vCalT())}
+const GK={jest:['Jestem w pracy','#79c27d'],nie:['Nie ma mnie','#e05a4a'],pol:['Częściowo / godziny','#e3ad42'],wyj:['Wyjazd / pokaz / targi','#6fa3d8']};
+function schedOn(ds){const dw=(new Date(ds+'T12:00').getDay()+6)%7;return live('sched').filter(e=>ds>=e.date&&ds<=(e.to||e.date)&&(!e.dow||e.dow.includes(dw))&&!(e.skip||[]).includes(ds))}
+function schedTxt(e){return GK[e.kind][0]+(e.from||e.till?` · ${e.from||'?'}–${e.till||'?'}`:'')}
+function vGraf(){const cm=V.f.cm||today().slice(0,7),cd=V.f.cd||today();const first=new Date(cm+'-01T12:00'),start=(first.getDay()+6)%7,dim=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  let cells='';for(let i=0;i<start;i++)cells+='<span></span>';for(let d=1;d<=dim;d++){const ds=cm+'-'+String(d).padStart(2,'0'),it=schedOn(ds);cells+=`<button class="${ds===today()?'td':''} ${ds===cd?'sel':''}" data-a="cald" data-id="${ds}">${d}<span class="dots">${it.slice(0,4).map(e=>`<i style="background:${GK[e.kind][1]};box-shadow:0 0 0 1.5px ${ucol(e.who)}"></i>`).join('')}</span></button>`}
+  const day=schedOn(cd);
+  const per=S.users.map(u=>{const es=day.filter(e=>e.who===u.id);return`<div class="card" style="padding:12px;border-left:4px solid ${ucol(u.id)}"><div class="row"><b class="sp">${esc(u.name)}</b><button class="btn s" data-a="gnew" data-id="${u.id}">+ Wpis</button></div>
+   ${es.map(e=>`<div class="row" style="margin-top:8px;align-items:flex-start;flex-wrap:nowrap"><i style="flex:none;width:12px;height:12px;border-radius:50%;background:${GK[e.kind][1]};margin-top:4px"></i><div class="sp"><div>${esc(schedTxt(e))}</div>${e.note?`<div class="sm mu">${esc(e.note)}</div>`:''}${e.to&&e.to!==e.date?`<div class="sm mu">od ${pd(e.date)} do ${pd(e.to)}${e.dow&&e.dow.length<7?' · '+e.dow.map(x=>DOWN[x]).join(', '):''}</div>`:''}</div><button class="btn s" data-a="gedit" data-id="${e.id}">Zmień</button></div>`).join('')||'<div class="sm mu" style="margin-top:6px">— brak wpisu</div>'}</div>`}).join('');
+  return`<div class="row" style="margin-bottom:12px"><button class="btn s" data-a="calm" data-id="-1">‹</button><h2 class="sp noorn" style="text-align:center;margin:0;padding:0">${first.toLocaleDateString('pl-PL',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase())}</h2><button class="btn s" data-a="calm" data-id="1">›</button></div>
+  <div class="card" style="padding:12px"><div class="calg">${['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(d=>`<div class="dh">${d}</div>`).join('')}${cells}</div>
+  <div class="chips" style="margin-top:10px;flex-wrap:wrap">${Object.values(GK).map(([n,c])=>`<span class="sm" style="display:inline-flex;align-items:center;gap:5px;margin-right:10px"><i style="width:10px;height:10px;border-radius:50%;background:${c}"></i>${n}</span>`).join('')}</div>
+  <div class="chips" style="margin-top:4px;flex-wrap:wrap">${S.users.map(u=>`<span class="sm" style="display:inline-flex;align-items:center;gap:5px;margin-right:10px"><i style="width:10px;height:10px;border-radius:50%;border:2px solid ${ucol(u.id)}"></i>${esc(u.name)}</span>`).join('')}</div></div>
+  <div class="row" style="margin:14px 0 8px"><b class="sp" style="font-size:16px">${new Date(cd+'T12:00').toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}</b></div>${per}`}
+const DOWN=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
+const pd=d=>d?d.slice(8,10)+'.'+d.slice(5,7):'';
+function dlgSched(e,who,ds){const isNew=!e;e=e||{who:who||ME,date:ds||today(),kind:'jest',dow:null};const multi=!!(e.to&&e.to!==e.date);const dow=e.dow||[0,1,2,3,4,5,6];
+  modal(`<h2>${isNew?'Nowy wpis w grafiku':'Zmień wpis'}</h2>${fld('Kto',`<select name="who">${opt(S.users.map(u=>[u.id,u.name]),e.who)}</select>`)}
+  <div class="sm mu" style="margin-bottom:6px">Co</div><div class="chips" style="flex-wrap:wrap" id="gk">${Object.entries(GK).map(([k,[n,c]])=>`<button class="chip ${e.kind===k?'on':''}" data-k="${k}"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:5px"></i>${n}</button>`).join('')}</div>
+  <div class="two">${fld('Dzień (od)',`<input type="date" name="d" value="${e.date}">`)}${fld('Do dnia (gdy kilka dni)',`<input type="date" name="to" value="${multi?e.to:''}">`)}</div>
+  <div id="dw" ${multi?'':'hidden'}><div class="sm mu" style="margin-bottom:6px">W które dni tygodnia</div><div class="chips">${DOWN.map((n,i)=>`<button class="chip ${dow.includes(i)?'on':''}" data-w="${i}">${n}</button>`).join('')}</div></div>
+  <div class="two">${fld('Godziny od (opcjonalnie)',`<input type="time" name="f" value="${e.from||''}">`)}${fld('do',`<input type="time" name="t" value="${e.till||''}">`)}</div>
+  ${fld('Notatka (opcjonalnie)',`<input name="n" value="${esc(e.note||'')}" placeholder="np. urlop, lekarz, pokaz w Krakowie">`)}
+  <div class="row">${isNew?'<button class="btn" data-a="close">Anuluj</button>':`<button class="btn d s" id="del">Usuń…</button>`}<span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{
+   let kind=e.kind;o.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.dataset.k;o.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',x===b))});
+   o.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+   const tw=()=>{const a=mv(o,'d').value,b=mv(o,'to').value;o.querySelector('#dw').hidden=!(b&&b>a)};mv(o,'to').oninput=tw;mv(o,'d').oninput=tw;
+   o.querySelector('#ok').onclick=()=>{const d=mv(o,'d').value;if(!d)return toast('Wybierz dzień');let to=mv(o,'to').value;if(to&&to<d)return toast('„Do dnia” jest przed „od”');if(to===d)to='';
+    const w=[...o.querySelectorAll('[data-w].on')].map(b=>+b.dataset.w);if(to&&!w.length)return toast('Zaznacz choć jeden dzień tygodnia');
+    const r=isNew?{id:uid()}:e;Object.assign(r,{who:mv(o,'who').value,kind,date:d,to:to||'',dow:to&&w.length<7?w:null,from:mv(o,'f').value,till:mv(o,'t').value,note:mv(o,'n').value.trim()});if(!isNew&&!to)r.skip=[];
+    if(isNew)S.sched.push(r);touch(r);V.f.cd=d;V.f.cm=d.slice(0,7);closeModal();act(`${isNew?'dodał(a)':'zmienił(a)'} w grafiku: ${U(r.who)?.name||''} – ${GK[kind][0]} ${pd(d)}${to?'–'+pd(to):''}`)};
+   const db=o.querySelector('#del');if(db)db.onclick=()=>{const cd=V.f.cd||e.date;const rng=e.to&&e.to!==e.date;
+    modal(`<h2>Usunąć wpis?</h2><p class="mu">${esc(U(e.who)?.name||'')} – ${esc(schedTxt(e))}${rng?` (${pd(e.date)}–${pd(e.to)})`:''}</p><div style="display:grid;gap:8px">${rng?`<button class="btn full" id="d1">Usuń tylko ${pd(cd)}</button>`:''}<button class="btn d full" id="da">${rng?'Usuń cały wpis (wszystkie dni)':'Usuń'}</button><button class="btn full" data-a="close">Anuluj</button></div>`,o2=>{
+     o2.querySelector('#da').onclick=()=>{e.del=true;e.delAt=Date.now();touch(e);closeModal();act('usunął(ęła) z grafiku: '+(U(e.who)?.name||'')+' – '+GK[e.kind][0]+' '+pd(e.date))};
+     const d1=o2.querySelector('#d1');if(d1)d1.onclick=()=>{e.skip=[...(e.skip||[]),cd];touch(e);closeModal();act('usunął(ęła) z grafiku dzień '+pd(cd)+': '+(U(e.who)?.name||''))}})}})}
+function vCalT(){const cm=V.f.cm||today().slice(0,7),cd=V.f.cd||today();const first=new Date(cm+'-01T12:00'),start=(first.getDay()+6)%7,dim=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
   const js=jobsOf(j=>j.deadline&&j.status!=='Odrzucone');const byD={};js.forEach(j=>(byD[j.deadline]=byD[j.deadline]||[]).push(j));
   let cells='';for(let i=0;i<start;i++)cells+='<span></span>';for(let d=1;d<=dim;d++){const ds=cm+'-'+String(d).padStart(2,'0'),it=byD[ds]||[];cells+=`<button class="${ds===today()?'td':''} ${ds===cd?'sel':''}" data-a="cald" data-id="${ds}">${d}<span class="dots">${it.slice(0,3).map(j=>`<i style="background:${STCOL[ST_CLS[j.status]||'']}"></i>`).join('')}</span></button>`}
   const day=byD[cd]||[];
@@ -1133,6 +1168,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'next':nextStep(J(id));break;
   case'calm':{const d=new Date((V.f.cm||today().slice(0,7))+'-15');d.setMonth(d.getMonth()+(+id));V.f.cm=d.toISOString().slice(0,7);render()}break;
   case'cald':V.f.cd=id;render();break;
+  case'kalseg':V.f.kal=id;render();break;
+  case'gnew':dlgSched(null,id,V.f.cd||today());break;
+  case'gedit':dlgSched(S.sched.find(x=>x.id===id));break;
   case'calnew':dlgJob(null,false,V.f.cd||today());break;
   case'fcat':V.f.cat=id;render();break;
   case'fgrp':V.f.grp=id;V.f.cat='all';render();break;
