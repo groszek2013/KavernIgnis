@@ -474,10 +474,24 @@ function vEwid(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today()),yr=q.slice(0,4),l
   const items=live('jobs').filter(j=>j.kind==='s'||j.certNo||READY.includes(j.status)).filter(j=>(j.prodDate||j.saleDate||'').slice(0,4)===yr||(!j.prodDate&&!j.saleDate&&j.status!=='Odrzucone')).sort((a,b)=>(b.prodDate||'9').localeCompare(a.prodDate||'9'));
   const years=[...new Set([today().slice(0,4)].concat(live('jobs').map(j=>(j.prodDate||'').slice(0,4)).filter(Boolean)))].sort().reverse();
   return`<button class="back" data-a="more" data-id="">‹ Więcej</button><div class="row"><h2 class="sp">Ewidencja</h2><select data-a="q2" style="width:auto">${opt(years.map(y=>[y+'-Q1',String(y)]),yr+'-Q1')}</select></div>${tabs}
+  ${S.jobs.some(j=>j.legacy)?'':`<div class="card sum"><b>Noże z Twojej dawnej tabeli (8 szt.)</b><div class="sm mu" style="margin:4px 0 10px">KKI-2026-0923 … KKI-2026-01202. Dodaj je jednym przyciskiem, a potem uzupełnij brakujące daty sprzedaży.</div><button class="btn p" data-a="legacy">Dodaj 8 noży do ewidencji</button></div>`}
   <div class="row" style="margin-bottom:10px"><button class="btn s" data-a="ewcopy">Kopiuj tabelę</button><button class="btn s" data-a="ewprint">Drukuj / PDF</button></div>
   <div class="card"><table class="stack"><thead><tr><th>Nr certyfikatu</th><th>Opis</th><th class="n">Materiał</th><th class="n">Cena</th><th>Produkcja</th><th>Sprzedaż</th></tr></thead><tbody>
-  ${items.map(j=>{const c=calc(j);return`<tr style="${DONE.includes(j.status)?'opacity:.6':''}"><td>${esc(j.certNo||'—')}</td><td><button class="em" data-a="job" data-id="${j.id}" style="text-align:left">${esc(j.title)}</button><div class="sm mu">${esc(shortDesc(j))}</div></td><td class="n">${zl(c.mat+c.ext+c.petty)}</td><td class="n">${c.price?zl(c.price):'—'}</td><td>${fdate(j.prodDate)||'—'}</td><td>${fdate(j.saleDate)||(j.status==='Zarezerwowane'?'zarezerw.':'')}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Brak wyrobów w tym roku.</td></tr>'}
+  ${items.map(j=>{const c=calc(j);return`<tr style="${DONE.includes(j.status)?'opacity:.6':''}"><td>${esc(j.certNo||'—')}</td><td><button class="em" data-a="job" data-id="${j.id}" style="text-align:left">${esc(j.title)}</button><div class="sm mu">${esc(shortDesc(j))}</div></td><td class="n">${zl(c.mat+c.ext+c.petty)}</td><td class="n">${c.price?zl(c.price):'—'}</td><td>${fdate(j.prodDate)||'—'}</td><td>${fdate(j.saleDate)||(j.status==='Zarezerwowane'?'zarezerw.':DONE.includes(j.status)?'<span class="warn">uzupełnij datę</span>':'')}</td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Brak wyrobów w tym roku.</td></tr>'}
   </tbody></table></div><div class="hint">Wszystkie rzeczy z numerem: noże, wyroby kute, biżuteria, usługi. Przyciemnione są już sprzedane. Prefiks numeru (np. KKI dla noży) ustawisz dla każdego rodzaju wyrobu w Ustawieniach.</div>`}
+const LEGACY=[
+ ['KKI-2026-0923','NCV1','Orzech turecki',140,0,'2026-09-20','Sprzedane','2026-10-01','barter'],
+ ['KKI-2026-1013','NCV1','Epoxy Honeycomb',170,400,'2026-10-13','Sprzedane','',''],
+ ['KKI-2026-0702','Böhler N690','Orzech włoski',110,350,'2026-07-02','Na stanie','',''],
+ ['KKI-2026-1015','NCV1','Orzech turecki',140,370,'2026-10-15','Na stanie','',''],
+ ['KKI-2026-1130','NCV1','Dąb czarny',70,250,'2026-11-30','Na stanie','',''],
+ ['KKI-2026-1129','Böhler N690','Czereśnia',83,300,'2026-11-29','Na stanie','',''],
+ ['KKI-2026-1201','NCV1','Orzech włoski',70,220,'2026-12-01','Na stanie','',''],
+ ['KKI-2026-01202','NCV1','Orzech włoski',70,280,'2026-12-02','Na stanie','','']];
+function importLegacy(){let n=0;LEGACY.forEach((x,i)=>{const id='legacy-'+(i+1);if(S.jobs.some(j=>j.id===id))return;
+  const j=touch({id,title:`Nóż – ${x[1]}, ${x[2].toLowerCase()}`,type:'noz',kind:'s',status:x[6],certNo:x[0],prodDate:x[5],saleDate:x[7],doneAt:x[7]||'',price:x[4]||'',settle:x[8]||'sale',barterFor:x[8]?'pień pod kowadło':'',
+   params:{'Gatunek stali':x[1],'Rękojeść':x[2]},usage:[{id:uid(),matId:null,label:'Materiały (z dawnej tabeli)',amount:1,unit:'kpl.',cost:x[3],t:Date.now(),by:ME}],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:ME,legacy:true});S.jobs.push(j);n++});
+  act(`przepisał(a) ${n} noży z dawnej tabeli do ewidencji`);toast(n?`Dodano ${n} noży`:'Te noże już są w aplikacji')}
 function ewData(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today());
   if(tab==='sp'){let acc=0;return{title:'Ewidencja sprzedaży – '+qName(q),head:['Lp.','Data sprzedaży','Nr dokumentu','Opis','Wartość','Narastająco'],rows:salesRows().filter(x=>qOf(x.date)===q).map((x,i)=>{acc+=x.val;return[i+1,fdate(x.date),x.no,x.desc,zl(x.val),zl(acc)]})}}
   const yr=q.slice(0,4);return{title:'Rejestr wyrobów '+yr,head:['Nr certyfikatu','Opis','Materiał','Cena','Data produkcji','Data sprzedaży'],rows:live('jobs').filter(j=>(j.kind==='s'||j.certNo||READY.includes(j.status))&&((j.prodDate||j.saleDate||'').slice(0,4)===yr)).sort((a,b)=>(a.prodDate||'').localeCompare(b.prodDate||'')).map(j=>{const c=calc(j);return[j.certNo||'',j.title+(shortDesc(j)?' – '+shortDesc(j):''),zl(c.mat+c.ext+c.petty),c.price?zl(c.price):'',fdate(j.prodDate),fdate(j.saleDate)]})}}
@@ -800,6 +814,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'plan2use':if(j)ask('Pobrać zaplanowane materiały z magazynu do tej pracy?',()=>{let n=0;j.plan.filter(p=>p.matId&&M(p.matId)&&!M(p.matId).used&&!M(p.matId).del).forEach(p=>{useMat(j,'usage',p.matId,p.amount,p.whole,'z wyceny');n++});V.keep=true;act(`pobrał(a) z magazynu ${n} pozycji z wyceny · ${j.title}`,j.id)});break;
   case'cert':if(j){if(!j.prodDate)j.prodDate=today();j.certNo=nextCert(j);touch(j);V.keep=true;act(`nadał(a) numer ${j.certNo} · ${j.title}`,j.id)}break;
   case'ewtab':V.f.ew=id;render();break;
+  case'legacy':importLegacy();break;
   case'addsale':dlgSale();break;
   case'delsale':{const x=S.sales.find(y=>y.id===id);if(x)ask('Usunąć sprzedaż „'+x.desc+'” z ewidencji?',()=>{x.del=true;touch(x);act('usunął(ęła) z ewidencji: '+x.desc)})}break;
   case'ewcopy':{const t=ewText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Skopiowane. Wklej do Arkuszy Google albo Excela.'),()=>toast('Nie udało się skopiować'))}break;
