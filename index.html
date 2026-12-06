@@ -303,6 +303,12 @@ function render(){
   if(V.keep)window.scrollTo(0,y);V.keep=false;
   m.querySelectorAll('table.stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.l=h[i]||''))});
 }
+// odświeżenie z chmury nie może przerywać pisania: czekamy, aż użytkownik skończy edycję
+let pendingRender=false;
+function editing(){const ae=document.activeElement;return!!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))||!!document.querySelector('.ov')}
+function softRender(){pendingRender=true;setTimeout(()=>{if(pendingRender&&!editing()){pendingRender=false;V.keep=true;render()}},350)}
+document.addEventListener('focusout',()=>{if(pendingRender)softRender()});
+new MutationObserver(()=>{if(pendingRender)softRender()}).observe(document.body,{childList:true});
 function go(tab,id,jt){if(id!==V.id)V.jt=jt||null;V.tab=tab;V.id=id||null;render();window.scrollTo(0,0);try{history.pushState({tab,id},'')}catch(e){}}
 window.addEventListener('popstate',e=>{if($('.ov')){closeModal();return}const s=e.state||{tab:'pulpit'};V.tab=s.tab;V.id=s.id||null;render()});
 
@@ -973,12 +979,12 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
     if(k==='kind'){j.status=v==='s'?'W produkcji':'Zapytanie';if(v==='s')j.client=j.client||''}
     touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
     const show=k==='price'||k==='pettyAmt'?zl(v):k==='deadline'||k==='prodDate'||k==='saleDate'?fdate(v):k==='client'?(C(v)?.name||'—'):k==='type'?T(v).name:k==='seasonal'?(v?'tak':'nie'):k==='kind'?(v==='s'?'na stan':'zamówienie'):k==='settle'?({sale:'sprzedaż',barter:'wymiana',gift:'prezent'}[v]):(String(v).length<40?v:'');
-    V.keep=true;act(`zmienił(a) ${L[k]||k}${show!==''?': '+show:''} · ${j.title}`,j.id,null,{quiet:!['price','type','kind','client','pettyAmt','settle'].includes(k)});return}
+    V.keep=true;act(`zmienił(a) ${L[k]||k}${show!==''?': '+show:''} · ${j.title}`,j.id,null,{quiet:true});if(['price','type','kind','client','pettyAmt','settle'].includes(k))softRender();return}
   if(d.jp&&j){j.params=j.params||{};if((j.params[d.jp]||'')===t.value)return;j.params[d.jp]=t.value;touch(j);act(`zmienił(a) ${d.jp}: ${t.value} · ${j.title}`,j.id,null,{quiet:true});return}
   if(d.je!==undefined&&j){touch(j);save();return}
-  if(d.ex&&j){const x=j.extras.find(y=>y.id===d.ex);x.cost=r2(num(t.value));touch(j);V.keep=true;act(`koszt dodatku ${x.name}: ${zl(x.cost)} · ${j.title}`,j.id);return}
+  if(d.ex&&j){const x=j.extras.find(y=>y.id===d.ex);x.cost=r2(num(t.value));touch(j);V.keep=true;act(`koszt dodatku ${x.name}: ${zl(x.cost)} · ${j.title}`,j.id,null,{quiet:true});softRender();return}
   if(d.cf){const c=C(V.id);if(!c)return;if((c[d.cf]||'')===t.value)return;c[d.cf]=t.value;touch(c);act(`poprawił(a) dane klienta ${c.name}`,null,null,{quiet:true});return}
-  if(d.uf){const u=U(d.id);u[d.uf]=d.uf==='rate'?num(t.value):t.value.trim();metaTouch();act(`zmienił(a) ustawienia osoby: ${u.name}`,null,null,{quiet:d.uf!=='name'});return}
+  if(d.uf){const u=U(d.id);u[d.uf]=d.uf==='rate'?num(t.value):t.value.trim();metaTouch();act(`zmienił(a) ustawienia osoby: ${u.name}`,null,null,{quiet:true});if(d.uf==='name')softRender();return}
   if(d.tfi!==undefined){const ty=T(d.id);const v=t.value.trim();if(v)ty.fields[+d.tfi]=v;metaTouch();act(`zmienił(a) pola rodzaju ${ty.name}`,null,null,{quiet:true});return}
   if(d.tf){const ty=T(d.id);if(d.tf==='name')ty.name=t.value.trim()||ty.name;else if(d.tf==='prefix')ty.prefix=t.value.trim().toUpperCase();else if(d.tf==='petty')ty.petty=r2(num(t.value));else if(d.tf==='pettyOn')ty.pettyOn=t.value==='1';else ty.fields=t.value.split(',').map(x=>x.trim()).filter(Boolean);metaTouch();act(`zmienił(a) rodzaj wyrobu: ${ty.name}`,null,null,{quiet:true});return}
   if(d.bf){S.settings.biz=S.settings.biz||{};S.settings.biz[d.bf]=d.bf==='days'?Math.round(num(t.value)):t.value;metaTouch();save();return}
@@ -1053,8 +1059,8 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
    closeModal();ref=firebase.firestore().collection('kuznie').doc('kavern');
    // pierwsze logowanie: wpisz adresy z konfiguracji do osób
    (window.KAVERN_USERS||[]).forEach((x,i)=>{if(S.users[i]&&!S.users[i].email){S.users[i].email=x.email;if(x.name)S.users[i].name=x.name}});
-   unsub=ref.onSnapshot(d=>{if(d.exists){const r=JSON.parse(d.data().json||'{}');S=merge(S,r)}S.started=true;who();LS.set(KEY,JSON.stringify(S));
-     if(!ready){ready=true;push()}status='Zapisano w chmurze';if(!document.querySelector('.ov')){V.keep=true;render()}},
+   unsub=ref.onSnapshot(d=>{if(d.metadata&&d.metadata.hasPendingWrites)return;const before=JSON.stringify([COLS.map(k=>S[k]),S.users,S.types,S.log.length]);if(d.exists){const r=JSON.parse(d.data().json||'{}');S=merge(S,r)}S.started=true;who();LS.set(KEY,JSON.stringify(S));const changed=before!==JSON.stringify([COLS.map(k=>S[k]),S.users,S.types,S.log.length]);
+     if(!ready){ready=true;push()}status='Zapisano w chmurze';if(changed)softRender()},
     e=>{status='Brak dostępu: '+(e.code||e.message);toast('Ten adres nie ma dostępu do danych kuźni');});
   });
  }).catch(()=>{status='Nie udało się wczytać chmury (brak internetu?)'});
