@@ -84,6 +84,7 @@ tr.tot td{font-weight:700;border-bottom:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em;text-align:left!important}.stack td::before{content:attr(data-l);float:left;width:7em;margin-left:-7.5em;color:var(--mu);font-size:12px}.stack td[colspan]{padding-left:0}.stack td[colspan]::before{content:none}}
 .jtabs{display:flex;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px;position:sticky;top:calc(59px + env(safe-area-inset-top));z-index:4}.jtabs button{flex:1;padding:10px 4px;border-radius:9px;color:var(--mu);font-weight:600;font-size:14px}.jtabs button.on{background:#3a1d10;color:var(--em2)}
 nav.bot button{font-size:10.5px}
+.stat.tsel{border-color:var(--em);background:#2a160c}
 #print{display:none}
 @media print{body{background:#fff;color:#000;padding:0}header.top,nav.bot,main,.ov,.toast{display:none!important}#print{display:block;font:14px/1.5 Georgia,serif;color:#000;padding:20px}#print table td{border-color:#ccc}}
 </style>
@@ -266,7 +267,10 @@ function vPulpit(){
   const rr=avgRate();
   return`<div class="row" style="margin-bottom:12px"><button class="btn p" data-a="newquote">+ Wycena</button><button class="btn" data-a="newjob">+ Praca</button><button class="btn" data-a="newmat">+ Materiał</button><button class="btn" data-a="newclient">+ Klient</button></div>
   <div class="grid">
-   <div class="stat"><div class="l">W toku</div><div class="v">${act.filter(j=>j.status!=='Zapytanie'&&j.status!=='Wycena').length}</div><div class="s">${asks.length} zapytań i wycen</div></div>
+   <button class="stat" data-a="goprace" data-id="todo" style="text-align:left"><div class="l">Do zrobienia</div><div class="v warn">${jobsOf(STAGE.todo).length}</div><div class="s">czeka na start</div></button>
+   <button class="stat" data-a="goprace" data-id="doing" style="text-align:left"><div class="l">W realizacji</div><div class="v em">${jobsOf(STAGE.doing).length}</div><div class="s">w robocie</div></button>
+   <button class="stat" data-a="goprace" data-id="done" style="text-align:left"><div class="l">Zrobione</div><div class="v ok">${jobsOf(j=>['Gotowe do odbioru','Na stanie','Zarezerwowane'].includes(j.status)).length}</div><div class="s">do odbioru / na stanie</div></button>
+   <button class="stat" data-a="tab" data-id="wyceny" style="text-align:left"><div class="l">Wyceny</div><div class="v">${asks.length}</div><div class="s">do wyceny i wysłane</div></button>
    ${num(S.settings.limitQ)?`<button class="stat" data-a="more" data-id="ew" style="text-align:left"><div class="l">Limit kwartału (ewidencja)</div><div class="v ${qSum(qOf(today()))>=num(S.settings.limitQ)*.8?'warn':''}">${Math.round(qSum(qOf(today()))/num(S.settings.limitQ)*100)}%</div><div class="s">${zl(qSum(qOf(today())))} z ${zl(S.settings.limitQ)}</div></button>`:''}
    <div class="stat"><div class="l">Do zapłaty od klientów</div><div class="v">${zl(toGet)}</div><div class="s">uzgodnione, jeszcze niezapłacone</div></div>
    <div class="stat"><div class="l">Wpływy w tym miesiącu</div><div class="v ok">${zl(inM)}</div><div class="s">zakupy: ${zl(outM)}</div></div>
@@ -293,16 +297,24 @@ function vQuotes(){const f=V.f.fq||'do';
   <div class="chips">${[['do','Do wyceny'],['wys','Wysłane'],['ok','Zaakceptowane'],['odr','Odrzucone']].map(([k,n])=>`<button class="chip ${f===k?'on':''}" data-a="fq" data-id="${k}">${n} · ${cnt(k)}</button>`).join('')}</div>
   ${L.map(qItem).join('')||`<div class="empty">${f==='do'?'Brak zapytań. Nowe zapytanie od klienta dodasz przyciskiem „+ Nowa wycena”.':'Nic tu nie ma.'}</div>`}
   <div class="hint" style="margin-top:12px">Kiedy klient się zgodzi, zmień status na „Uzgodnione”. Praca przejdzie wtedy do zakładki Prace, a wycena zostanie tutaj w „Zaakceptowanych”.</div>`}
+const STAGE={todo:j=>j.kind==='z'&&j.status==='Uzgodnione',doing:j=>j.status==='W realizacji'||j.status==='W produkcji',done:j=>['Gotowe do odbioru','Na stanie','Zarezerwowane','Rozliczone','Sprzedane'].includes(j.status)};
+function actItem(j,btn){return`<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px">${stItem(j).replace('class="item"','class="item" style="border:0;margin:0;background:none"')}${btn?`<div style="display:flex;justify-content:flex-end;padding:0 12px 10px;margin-top:-4px"><button class="btn s ${btn[2]||''}" data-a="quick" data-id="${j.id}" data-st="${esc(btn[0])}">${btn[1]}</button></div>`:''}</div>`}
 function vPrace(){
-  const f=V.f.prace||'akt',q=(V.f.q||'').toLowerCase();
-  const F={akt:j=>isActive(j)&&j.kind==='z'&&j.status!=='Zapytanie'&&j.status!=='Wycena',zap:j=>j.status==='Zapytanie'||j.status==='Wycena',stan:j=>j.kind==='s'&&!DONE.includes(j.status),kon:j=>DONE.includes(j.status)||DEAD.includes(j.status),all:()=>true};
-  let L=jobsOf(F[f]).filter(j=>!q||(j.title+' '+(C(j.client)?.name||'')+' '+T(j.type).name+' '+Object.values(j.params||{}).join(' ')).toLowerCase().includes(q));
-  L.sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')||(b.upd-a.upd));
-  if(f==='kon')L.sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
+  const f=V.f.prace||'doing',q=(V.f.q||'').toLowerCase();
+  const match=j=>!q||(j.title+' '+(C(j.client)?.name||'')+' '+T(j.type).name+' '+(j.certNo||'')+' '+Object.values(j.params||{}).join(' ')).toLowerCase().includes(q);
+  const byDl=(a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')||(b.upd-a.upd);
+  const cnt={todo:jobsOf(STAGE.todo).length,doing:jobsOf(STAGE.doing).length,done:jobsOf(j=>STAGE.done(j)&&!DONE.includes(j.status)).length};
+  const tile=(k,n,d,cls)=>`<button class="stat ${f===k?'tsel':''}" data-a="fprace" data-id="${k}" style="text-align:left"><div class="l">${n}</div><div class="v ${cls}">${cnt[k]}</div><div class="s">${d}</div></button>`;
+  let body='';
+  if(f==='todo'){const L=jobsOf(j=>STAGE.todo(j)&&match(j)).sort(byDl);body=L.map(j=>actItem(j,['W realizacji','Zacznij ›'])).join('')||'<div class="empty">Nic nie czeka. Zaakceptowane wyceny pojawią się tutaj.</div>'}
+  else if(f==='doing'){const L=jobsOf(j=>STAGE.doing(j)&&match(j)).sort(byDl);body=L.map(j=>actItem(j,[j.kind==='s'?'Na stanie':'Gotowe do odbioru','Gotowe ✓','p'])).join('')||'<div class="empty">Nic nie jest teraz w robocie.</div>'}
+  else if(f==='done'){const wait=jobsOf(j=>['Gotowe do odbioru','Na stanie','Zarezerwowane'].includes(j.status)&&match(j)).sort(byDl);const fin=jobsOf(j=>DONE.includes(j.status)&&match(j)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));
+    body=`<h3>Czeka na odbiór / leży na stanie (${wait.length})</h3>${wait.map(j=>actItem(j,j.kind==='s'?null:['Rozliczone','Wydane i rozliczone'])).join('')||'<div class="empty">—</div>'}<h3 style="margin-top:16px">Wydane, rozliczone, sprzedane (${fin.length})</h3>${fin.slice(0,60).map(stItem).join('')||'<div class="empty">—</div>'}`}
+  else{const L=jobsOf(match).sort(byDl);body=L.map(stItem).join('')||'<div class="empty">Nic tu nie ma.</div>'}
   return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Prace</h2><button class="btn p" data-a="newjob">+ Nowa</button></div>
-  <div class="chips">${[['akt','Zamówienia w toku'],['zap','Zapytania i wyceny'],['stan','Na stan'],['kon','Zakończone'],['all','Wszystkie']].map(([k,n])=>`<button class="chip ${f===k?'on':''}" data-a="fprace" data-id="${k}">${n}</button>`).join('')}</div>
-  <input placeholder="Szukaj: nazwa, klient, stal…" value="${esc(V.f.q||'')}" data-a="q" style="margin-bottom:10px">
-  ${L.length?L.map(stItem).join(''):'<div class="empty">Nic tu nie ma.</div>'}`}
+  <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tile('todo','Do zrobienia','czeka na start','warn')}${tile('doing','W realizacji','w robocie','em')}${tile('done','Zrobione','do odbioru / na stanie','ok')}</div>
+  <div class="row" style="margin-bottom:10px;flex-wrap:nowrap"><input placeholder="Szukaj: nazwa, klient, stal, numer…" value="${esc(V.f.q||'')}" data-a="q"><button class="chip ${f==='all'?'on':''}" data-a="fprace" data-id="all">Wszystkie</button></div>
+  ${body}`}
 
 function opt(list,val){return list.map(o=>{const[v,n]=Array.isArray(o)?o:[o,o];return`<option value="${esc(v)}" ${String(v)===String(val??'')?'selected':''}>${esc(n)}</option>`}).join('')}
 function fld(label,html){return`<label class="f"><span>${label}</span>${html}</label>`}
@@ -770,11 +782,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'qjob':closeModal();go('wyceny',id,'w');break;
   case'jt':V.jt=id;render();window.scrollTo(0,0);break;
   case'fq':V.f.fq=id;render();break;
+  case'quick':{const jj=J(id),st=b.dataset.st;if(jj&&jj.status!==st){const old=jj.status;jj.status=st;if(DONE.includes(st))jj.doneAt=jj.doneAt||today();autoEwid(jj);touch(jj);V.keep=true;act(`zmienił(a) status: ${old} → ${st} · ${jj.title}`,jj.id);toast(st==='W realizacji'?'Zaczęte – jest teraz w „W realizacji”':st==='Rozliczone'?'Rozliczone – trafiło do ewidencji':'Gotowe – jest teraz w „Zrobione”')}}break;
   case'newquote':dlgJob(null,true);break;
   case'client':go('klienci',id);break;
   case'mat':dlgMatView(M(id));break;
   case'more':if(id==='set')V.f.set='';go('wiecej',id||null);break;
   case'fprace':V.f.prace=id;render();break;
+  case'goprace':V.f.prace=id;go('prace');break;
   case'fcat':V.f.cat=id;render();break;
   case'flu':V.f.lu=id;render();break;
   case'clrneed':V.f.need={};render();break;
@@ -884,7 +898,7 @@ function demo(){const s=blank();s.users[0].name='Ja';s.users[1].name='Pracownik'
   s.jobs.push(j5);useMat(j5,'usage',m.r8.id,1400);useMat(j5,'usage',m.coal.id,4);j5.hours=[{id:uid(),who:'u1',date:ago(10),h:2.5,stage:'Kucie'}];
   const j6=job({title:'Bransoletka miedziana skręcana',type:'biz',kind:'s',status:'W produkcji',seasonal:false,params:{'Metal':'miedź','Obwód (cm)':'19','Technika':'skręcanie + TIG'}});
   s.jobs.push(j6);useMat(j6,'usage',m.cu.id,200);
-  s.jobs.splice(1,0,j2);s.sales=[D({id:uid(),desc:'Wisiorki liściaste ×3 (jarmark)',val:120,date:ago(3),no:'',client:''})];
+  s.jobs.splice(1,0,j2);s.jobs.push(job({title:'Haczyki kute do kuchni ×6',type:'wypos',kind:'z',client:c2.id,status:'Uzgodnione',deadline:ago(-12),price:240,params:{'Materiał':'pręt kw. 10','Wykończenie':'czarny wosk'}}));s.sales=[D({id:uid(),desc:'Wisiorki liściaste ×3 (jarmark)',val:120,date:ago(3),no:'',client:''})];
   s.log=[];[['u1','dodał(a) do magazynu stal i materiały',null],['u1','sprzedał(a) nóż: Nóż użytkowy, dąb z czerwoną przekładką',j1.id],['u1','przyjął(ęła) zaliczkę 100,00 zł → Lunule i sopelki',j3.id],['u2','wpisał(a) 2 h (Wykańczanie) → Lunule i sopelki',j3.id],['u1','zmienił(a) status: W realizacji → Gotowe do odbioru · Spawanie TIG – miedziana rynna',j4.id],['u1','dodał(a) pracę: Nóż kuchenny szef 20 cm',j2.id]].forEach((x,i)=>s.log.push({id:uid(),t:Date.now()-(6-i)*36e5*5,by:x[0],text:x[1],ref:x[2],demo:true}));
   S=S0;return s}
 
