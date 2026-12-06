@@ -333,6 +333,11 @@ function editing(){const ae=document.activeElement;return!!(ae&&/^(INPUT|TEXTARE
 function softRender(){pendingRender=true;setTimeout(()=>{if(pendingRender&&!editing()){pendingRender=false;V.keep=true;render()}},350)}
 document.addEventListener('focusout',()=>{if(pendingRender)softRender()});
 new MutationObserver(()=>{if(pendingRender)softRender()}).observe(document.body,{childList:true});
+let instEv=null;const isInst=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!V.id)softRender()});
+window.addEventListener('appinstalled',()=>{instEv=null;toast('Zainstalowano – aplikacja jest na pulpicie / ekranie głównym');softRender()});
+async function doInstall(){if(instEv){instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;render();return}
+  modal(`<h2>Instalacja</h2><div class="sm" style="line-height:1.6"><b>Komputer – Chrome lub Edge:</b> na końcu paska adresu kliknij ikonkę monitora ze strzałką („Zainstaluj”). Albo menu ⋮ → <b>Zapisz i udostępnij → Zainstaluj stronę jako aplikację</b> (w Edge: ⋯ → Aplikacje → Zainstaluj tę witrynę).<br><br><b>Opera / Firefox:</b> nie instalują takich aplikacji – otwórz link w Chrome albo Edge.<br><br><b>Android – Chrome:</b> menu ⋮ → <b>Dodaj do ekranu głównego</b> / Zainstaluj.<br><br><b>iPhone – Safari:</b> Udostępnij → <b>Do ekranu początkowego</b>.</div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn p" data-a="close">OK</button></div>`)}
 function go(tab,id,jt){if(id!==V.id)V.jt=jt||null;V.tab=tab;V.id=id||null;render();window.scrollTo(0,0);try{history.pushState({tab,id},'')}catch(e){}}
 window.addEventListener('popstate',e=>{if($('.ov')){closeModal();return}const s=e.state||{tab:'prace'};V.tab=s.tab;V.id=s.id||null;render()});
 
@@ -416,6 +421,7 @@ function vOrders(){const seg=V.f.seg||'toku',fk=V.f.fk||'',q=(V.f.q||'').toLower
   const body=seg==='zak'?L.sort((a,b)=>(b.doneAt||b.upd||'').toString().localeCompare((a.doneAt||a.upd||'').toString())).slice(0,80).map(oCard).join(''):groupByDate(L).map(g=>`<div class="gh ${g.cls}">${esc(g.k)}</div>${g.items.map(oCard).join('')}`).join('');
   const types=[...new Set(live('jobs').map(j=>j.type))];
   return`${S.jobs.some(j=>j.legacy)?'':`<div class="card sum"><h3>Noże z dawnej tabeli</h3><div class="sm" style="margin-bottom:12px">8 noży czeka na dodanie do ewidencji.</div><button class="btn p full" data-a="legacy">Dodaj 8 noży teraz</button></div>`}
+  ${instEv&&!isInst()?`<button class="btn full" data-a="install" style="margin-bottom:12px">Zainstaluj aplikację na tym urządzeniu</button>`:''}
   <div class="sbar"><button class="stat" data-a="seg" data-id="toku"><div class="v ${late.length?'bad':''}">${late.length}</div><div class="l">Po terminie</div></button><button class="stat" data-a="seg" data-id="toku"><div class="v ${tod.length?'warn':''}">${tod.length}</div><div class="l">Na dziś</div></button><button class="stat" data-a="seg" data-id="toku"><div class="v em">${cnt('toku')}</div><div class="l">W toku</div></button><button class="stat" data-a="seg" data-id="got"><div class="v ok">${cnt('got')}</div><div class="l">Gotowe</div></button></div>
   <div class="seg">${[['toku','W toku'],['wyc','Wyceny · '+cnt('wyc')],['got','Gotowe'],['zak','Zakończone']].map(([k,n])=>`<button class="${seg===k?'on':''}" data-a="seg" data-id="${k}">${n}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:10px;flex-wrap:nowrap"><button class="btn" data-a="newquote" style="flex:1">+ Wycena</button><button class="btn p" data-a="newjob" style="flex:1">+ Zlecenie</button></div>
@@ -592,7 +598,7 @@ function vClient(c){if(!c||c.del)return'<div class="empty">Brak klienta.</div>';
 // ---------- więcej ----------
 function vMore(){const s=V.id;
   if(s==='ew')return vEwid();if(s==='log')return vLog();if(s==='fin')return vFin();if(s==='stat')return vStat();if(s==='set')return vSet();
-  return`<h2>Ustawienia i historia</h2>
+  return`<h2>Ustawienia i historia</h2>${isInst()?'':`<button class="item" data-a="install">${'<span class="mico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg></span>'}<div class="sp"><div class="t">Zainstaluj aplikację</div><div class="m">na komputerze albo telefonie – otwiera się jak zwykły program</div></div><span class="mu">›</span></button>`}
   ${[['set','Ustawienia','osoby, stawki, rodzaje wyrobów i parametry, kopia danych'],['log','Historia zmian','kto co zmienił: Ty i pracownik']].map(([k,n,d])=>`<button class="item" data-a="more" data-id="${k}">${mico(k)}<div class="sp"><div class="t">${n}</div><div class="m">${d}</div></div><span class="mu">›</span></button>`).join('')}`}
 function vLog(){const f=V.f.lu||'all';const L=S.log.filter(e=>f==='all'||e.by===f).slice(-300).reverse();
   return`<button class="back" data-a="more" data-id="">‹ Więcej</button><h2>Historia zmian</h2>
@@ -984,6 +990,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'fprace':V.f.prace=id;render();break;
   case'goprace':V.f.prace=id;go('prace');break;
   case'gear':go('wiecej');break;
+  case'install':doInstall();break;
   case'seg':V.f.seg=id;render();break;
   case'fk':V.f.fk=id;render();break;
   case'finseg':V.f.fin=id;if(id==='ew')V.f.q2=V.f.ew==='rej'?today().slice(0,4)+'-Q1':qOf(today());render();break;
