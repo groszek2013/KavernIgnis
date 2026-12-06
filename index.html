@@ -248,6 +248,7 @@ function fix(s){const b=blank();
   if(s.cats.some(c=>!c.group)){const D=defCats();s.cats.forEach(c=>{const d=D.find(x=>x.id===c.id);c.group=d?d.group:c.name;if(c.id==='scierne'&&c.name==='Materiały ścierne')c.name='Pasy na szlifierkę'});D.forEach((d,i)=>{if(!s.cats.some(c=>c.id===d.id))s.cats.push(d)});(s.mats||[]).forEach(m=>{if(m.cat==='scierne'&&/papier|arkusz/i.test((m.name||'')+(m.grade||'')))m.cat='arkusze'});s.metaUpd=Date.now()}
   {const t=(s.types||[]).find(x=>x.id==='noz');if(t&&t.fields.includes('Masa (g)')&&!t.fields.includes('Materiał rękojeści')){const MAP={'Długość całkowita (cm)':'Długość całkowita noża (mm)','Długość głowni (cm)':'Długość głowni / ostrza (mm)','Rodzaj szlifu':'Rodzaj szlifu (opcjonalnie)','Rękojeść':'Materiał rękojeści','Przekładki':'Przekładki (materiał lub brak)','Mocowanie rękojeści':'Mocowanie rękojeści (piny, klej…)','Wykończenie':'Wykończenie głowni (satyna, trawienie…)'};
     t.fields=['Gatunek stali','Długość całkowita noża (mm)','Długość głowni / ostrza (mm)','Grubość głowni (mm)','Szerokość głowni (mm)','Rodzaj szlifu (opcjonalnie)','Twardość (HRC)','Materiał rękojeści','Przekładki (materiał lub brak)','Mocowanie rękojeści (piny, klej…)','Wykończenie głowni (satyna, trawienie…)','Wykończenie rękojeści (olej, polerka…)'];(s.jobs||[]).filter(j=>j.type==='noz').forEach(j=>{const p=j.params||{};Object.entries(MAP).forEach(([a,b2])=>{if(p[a]!==undefined){const v=p[a];delete p[a];if(/cm/.test(a)&&num(v)&&num(v)<60)p[b2]=String(num(v)*10);else p[b2]=v}});if(p['Masa (g)']){j.mass=j.mass||p['Masa (g)'];delete p['Masa (g)']}if(p['Pochwa']){j.shKind=j.shKind||(/kydex/i.test(p['Pochwa'])?'Kydex':/sk/i.test(p['Pochwa'])?'Skóra':'');delete p['Pochwa']}});s.metaUpd=Date.now()}}
+  {const l2=(s.jobs||[]).find(j=>j.id==='legacy-2');if(l2&&l2.status==='Sprzedane'&&!l2.saleDate&&!l2.fix1){l2.status='Na stanie';l2.doneAt='';l2.fix1=true;l2.upd=Date.now()}}
   if(s.jobs)s.jobs=s.jobs.map(j=>j.del&&!j.purged&&j.delAt&&Date.now()-j.delAt>7*864e5?{id:j.id,del:true,purged:true,upd:Date.now()}:j);
   for(const k in b)if(s[k]===undefined)s[k]=b[k];if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
 function save(){LS.set(KEY,JSON.stringify(S));if(window.cloudPush)cloudPush()}
@@ -694,7 +695,7 @@ function vEwid(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today()),yr=q.slice(0,4),l
   <div class="hint" style="margin-top:10px">Wyroby są pogrupowane według rodzaju. Przyciemnione są już sprzedane. Prefiks numeru (np. KKI dla noży) ustawisz w Ustawieniach → Rodzaje wyrobów.</div>`}
 const LEGACY=[
  ['KKI-2026-0923','NCV1','Orzech turecki',140,0,'2026-09-20','Sprzedane','2026-10-01','barter'],
- ['KKI-2026-1013','NCV1','Epoxy Honeycomb',170,400,'2026-10-13','Sprzedane','',''],
+ ['KKI-2026-1013','NCV1','Epoxy Honeycomb',170,400,'2026-10-13','Na stanie','',''],
  ['KKI-2026-0702','Böhler N690','Orzech włoski',110,350,'2026-07-02','Na stanie','',''],
  ['KKI-2026-1015','NCV1','Orzech turecki',140,370,'2026-10-15','Na stanie','',''],
  ['KKI-2026-1130','NCV1','Dąb czarny',70,250,'2026-11-30','Na stanie','',''],
