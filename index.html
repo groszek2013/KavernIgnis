@@ -160,6 +160,7 @@ input,select,textarea{border-radius:8px;background:#0a0908;border-color:#352d26}
 header.top h1 small{letter-spacing:.16em}
 .chip.sub{padding:6px 12px;font-size:12.5px;background:#141110}.chip.sub.on2{border-color:var(--em);color:var(--em2);background:#2a160c}
 .hr{display:flex;align-items:center;gap:10px;margin:16px 0 14px}.hr::before,.hr::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#7a3a1d 60%,#a8501f)}.hr::after{transform:scaleX(-1)}.hr span{width:7px;height:7px;background:var(--em);transform:rotate(45deg);box-shadow:0 0 8px #e2672b;position:relative}
+.phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:8px}.ph{aspect-ratio:1;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:#0e0b0a;padding:0}.ph img{width:100%;height:100%;object-fit:cover;display:block}
 #print{display:none}
 @media print{body{background:#fff;color:#000;padding:0}header.top,nav.bot,main,.ov,.toast{display:none!important}#print{display:block;font:14px/1.5 Georgia,serif;color:#000;padding:20px}#print table td{border-color:#ccc}}
 </style>
@@ -368,6 +369,26 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if
 window.addEventListener('appinstalled',()=>{instEv=null;toast('Zainstalowano – aplikacja jest na pulpicie / ekranie głównym');softRender()});
 async function doInstall(){if(instEv){instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;render();return}
   modal(`<h2>Instalacja</h2><div class="sm" style="line-height:1.6"><b>Komputer – Chrome lub Edge:</b> na końcu paska adresu kliknij ikonkę monitora ze strzałką („Zainstaluj”). Albo menu ⋮ → <b>Zapisz i udostępnij → Zainstaluj stronę jako aplikację</b> (w Edge: ⋯ → Aplikacje → Zainstaluj tę witrynę).<br><br><b>Opera / Firefox:</b> nie instalują takich aplikacji – otwórz link w Chrome albo Edge.<br><br><b>Android – Chrome:</b> menu ⋮ → <b>Dodaj do ekranu głównego</b> / Zainstaluj.<br><br><b>iPhone – Safari:</b> Udostępnij → <b>Do ekranu początkowego</b>.</div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn p" data-a="close">OK</button></div>`)}
+// ---------- zdjęcia ----------
+const PH={};// cache id->dataURL
+const IDB={db:null,open(){return this.db||(this.db=new Promise((ok,no)=>{try{const q=indexedDB.open('kavern-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}))},
+  async put(id,d){const db=await this.open();return new Promise(ok=>{const t=db.transaction('p','readwrite');t.objectStore('p').put(d,id);t.oncomplete=ok;t.onerror=ok})},
+  async get(id){const db=await this.open();return new Promise(ok=>{const q=db.transaction('p').objectStore('p').get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})},
+  async del(id){const db=await this.open();return new Promise(ok=>{const t=db.transaction('p','readwrite');t.objectStore('p').delete(id);t.oncomplete=ok;t.onerror=ok})}};
+const photoPut=async(id,d,job)=>{PH[id]=d;try{await IDB.put(id,d)}catch(e){}if(window.cloudPhoto)await cloudPhoto.put(id,d,job)};
+const photoGet=async id=>{if(PH[id])return PH[id];let d=null;try{d=await IDB.get(id)}catch(e){}if(!d&&window.cloudPhoto){d=await cloudPhoto.get(id);if(d)try{IDB.put(id,d)}catch(e){}}if(d)PH[id]=d;return d};
+const photoDel=async id=>{delete PH[id];try{await IDB.del(id)}catch(e){}if(window.cloudPhoto)try{await cloudPhoto.del(id)}catch(e){}};
+function shrink(file){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{let w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,1280/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.72,d=c.toDataURL('image/jpeg',q);while(d.length>900000&&q>.35){q-=.1;d=c.toDataURL('image/jpeg',q)}ok({d,w:c.width,h:c.height})};img.onerror=()=>no(new Error('To nie jest zdjęcie'));img.src=u})}
+async function addPhotos(j,files){let n=0;for(const f of files){try{const {d,w,h}=await shrink(f);const id=uid();await photoPut(id,d,j.id);j.photos=j.photos||[];j.photos.push({id,t:Date.now(),by:ME,w,h,size:d.length});n++}catch(e){toast('Nie udało się dodać: '+(f.name||'zdjęcie'))}}
+  if(n){touch(j);V.keep=true;act(`dodał(a) ${n} ${n===1?'zdjęcie':'zdjęć'} → ${j.title}`,j.id)}}
+function closedAt(j){if(j.keepPhotos)return null;if(j.del&&j.delAt)return j.delAt;if(DONE.includes(j.status)&&j.doneAt)return new Date(j.doneAt+'T12:00').getTime();if(j.status==='Odrzucone')return j.rejAt||j.upd||null;return null}
+function photosLeft(j){const c=closedAt(j);return c?Math.max(0,7-Math.floor((Date.now()-c)/864e5)):null}
+async function photoCleanup(){let ch=false;for(const j of S.jobs){if(!(j.photos||[]).length)continue;const c=closedAt(j);if(c&&Date.now()-c>7*864e5){for(const p of j.photos)await photoDel(p.id);j.photos=[];touch(j);ch=true}}if(ch){log('wyczyszczono stare zdjęcia z zakończonych/usuniętych zleceń');save()}}
+function photoGrid(j){const ps=j.photos||[],left=photosLeft(j);
+  setTimeout(()=>ps.forEach(async p=>{const el=document.querySelector(`[data-ph="${p.id}"]`);if(el&&!el.src){const d=await photoGet(p.id);if(d)el.src=d;else el.alt='brak'}}),0);
+  return`<div class="card"><div class="row"><h3 class="sp">Zdjęcia${ps.length?' · '+ps.length:''}</h3><label class="btn s p">+ Dodaj zdjęcie<input type="file" accept="image/*" multiple data-a="phadd" hidden></label></div>
+  ${ps.length?`<div class="phg">${ps.map(p=>`<button class="ph" data-a="phview" data-id="${p.id}"><img data-ph="${p.id}" alt=""></button>`).join('')}</div>`:'<div class="hint" style="margin:6px 0 0">Zdjęcia od klienta (np. zapisane z Messengera), szkice, inspiracje. Z telefonu albo komputera.</div>'}
+  ${left!==null&&ps.length?`<div class="sm warn" style="margin-top:8px">Zlecenie zakończone – zdjęcia znikną za ${left} ${left===1?'dzień':'dni'}. <button class="em" data-a="phkeep">Zachowaj zdjęcia</button></div>`:''}${j.keepPhotos&&ps.length?'<div class="sm mu" style="margin-top:8px">Zdjęcia zachowane na stałe. <button class="em" data-a="phunkeep">Cofnij</button></div>':''}</div>`}
 function go(tab,id,jt){if(id!==V.id)V.jt=jt||null;V.tab=tab;V.id=id||null;render();window.scrollTo(0,0);try{history.pushState({tab,id},'')}catch(e){}}
 window.addEventListener('popstate',e=>{if($('.ov')){closeModal();return}const s=e.state||{tab:'prace'};V.tab=s.tab;V.id=s.id||null;render()});
 
@@ -522,9 +543,10 @@ function vJob(j){
    ${j.kind==='z'?fld('Rzecz klienta w warsztacie (np. jego nóż do pochwy, element do spawania)',`<input data-jf="custItem" value="${esc(j.custItem||'')}" placeholder="puste = nic nie zostawił">`)+(j.custItem?`<div class="hint" style="margin-top:-6px">${DONE.includes(j.status)?'<span class="ok">Oddane klientowi '+fdate(j.doneAt)+'</span>':'<span class="warn">Jest u Ciebie – oddasz przy odbiorze.</span>'}</div>`:''):''}
    <label class="row sm mu" style="margin-bottom:10px;gap:6px"><input type="checkbox" data-jf="seasonal" ${j.seasonal?'checked':''} style="width:20px;min-height:20px"> Wyrób sezonowy</label>
    ${fld('Dodatkowe życzenia klienta (opcjonalnie)',`<textarea data-jf="desc">${esc(j.desc||'')}</textarea>`)}
-   ${fld('Inspiracje, zdjęcia, linki',`<textarea data-jf="refs" placeholder="np. link do zdjęcia z Messengera, opis szkicu" style="min-height:50px">${esc(j.refs||'')}</textarea>`)}
+   ${fld('Inspiracje, linki',`<textarea data-jf="refs" placeholder="np. link, opis szkicu" style="min-height:50px">${esc(j.refs||'')}</textarea>`)}
    ${fld('Uwagi do wykonania',`<textarea data-jf="notes" style="min-height:50px">${esc(j.notes||'')}</textarea>`)}
   </div>
+  ${photoGrid(j)}
   <div class="card"><h3>Parametry · ${esc(t.name)}</h3><div class="two">${t.fields.map(f=>fld(esc(f),`<input data-jp="${esc(f)}" value="${esc((j.params||{})[f]||'')}">`)).join('')}</div>
    ${j.type==='noz'?fld('Pochwa w zestawie',`<select data-jf="shKind">${opt([['','bez pochwy'],['Kydex','tak – Kydex'],['Skóra','tak – skóra'],['Drewno','tak – drewno'],['Inna','tak – inna']],j.shKind||'')}</select>`):''}
    <div class="hint">${j.type==='noz'?'Masę gotowego noża wpiszesz w Realizacji, po zrobieniu. ':''}Pola dla każdego rodzaju zmienisz w Ustawieniach (zębatka).</div></div>
@@ -796,9 +818,10 @@ function vSet(){const tr=targetRate(),sub=V.f.set||'',back=`<button class="back"
   <div class="card"><h3>Ewidencja sprzedaży</h3>${fld('Limit przychodu na kwartał (zł)',`<input inputmode="decimal" data-sf="limitQ" value="${esc(S.settings.limitQ??'')}">`)}<div class="hint" style="margin:0">W 2026 r. limit działalności nierejestrowanej to 10 813,50 zł na kwartał (225% płacy minimalnej). Gdy płaca minimalna wzrośnie, wpisz tu nowy limit.</div></div>`;
   if(sub==='etapy')return`${back}<h2>Etapy pracy</h2>
   <div class="card"><h3>Etapy pracy (podpowiedzi przy godzinach)</h3><textarea data-sf="stages">${esc((S.settings.stages||[]).join(', '))}</textarea></div>`;
-  if(sub==='dane')return`${back}<h2>Kopia i konto</h2>
+  if(sub==='dane'){const ps=live('jobs').flatMap(j=>j.photos||[]),mb=ps.reduce((x,p)=>x+num(p.size),0)/1048576;return`${back}<h2>Kopia i konto</h2><div class="card"><h3>Miejsce na zdjęcia</h3><div>${ps.length} zdjęć · ok. ${mb.toFixed(1)} MB z 1024 MB darmowych</div><div style="height:8px;border-radius:6px;background:#2a221c;margin-top:8px;overflow:hidden"><div style="height:100%;width:${Math.min(100,mb/10.24)}%;background:var(--em)"></div></div><div class="hint" style="margin:8px 0 0">Zdjęcia z zakończonych, odrzuconych i usuniętych zleceń znikają same po 7 dniach (chyba że klikniesz „Zachowaj zdjęcia”).</div></div>
   <div class="card"><h3>Dane</h3><div class="row"><button class="btn s" data-a="export">Pobierz kopię danych</button><label class="btn s">Wczytaj kopię<input type="file" accept=".json" data-a="import" hidden></label><button class="btn s d" data-a="cleardemo">Usuń przykłady</button></div>
-  <div class="hint" style="margin-top:8px" id="cloudinfo">${window.cloudInfo?cloudInfo():'Dane są zapisane na tym urządzeniu. Wspólna chmura dla Ciebie i pracownika będzie po podłączeniu logowania.'}</div></div>`;
+  <div class="hint" style="margin-top:8px" id="cloudinfo">${window.cloudInfo?cloudInfo():'Dane są zapisane na tym urządzeniu. Wspólna chmura dla Ciebie i pracownika będzie po podłączeniu logowania.'}</div></div>`;}
+
   const it=[['osoby','Ja i pracownicy','imiona, Gmail do logowania, stawka pracownika'],['rodzaje','Rodzaje wyrobów','noże, wyroby kute, biżuteria… i ich pola'],['kategorie','Kategorie magazynu','stal, drewno, Kydex, skóra… dodaj własne'],['wycena','Twoje dane na wycenie','Twój telefon, Facebook i stałe uwagi na PDF dla klienta'],['stawka','Stawka godzinowa','ile chcesz zarabiać na godzinę'],['ewid','Ewidencja','limit kwartalny'],['etapy','Etapy pracy','kucie, hartowanie, szlifowanie…'],['dane','Kopia i konto','kopia danych, logowanie']];
   return`<button class="back" data-a="more" data-id="">‹ Więcej</button><h2>Ustawienia</h2>${it.map(([k,n,d])=>`<button class="item" data-a="setsub" data-id="${k}">${mico(k)}<div class="sp"><div class="t">${n}</div><div class="m">${d}</div></div><span class="mu">›</span></button>`).join('')}`}
 
@@ -1075,7 +1098,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'fgrp':V.f.grp=id;V.f.cat='all';render();break;
   case'flu':V.f.lu=id;render();break;
   case'clrneed':V.f.need={};render();break;
-  case'status':if(j&&j.status!==id){const old=j.status;j.status=id;if(DONE.includes(id))j.doneAt=j.doneAt||today();else j.doneAt='';autoEwid(j);touch(j);V.keep=true;act(`zmienił(a) status: ${old} → ${id} · ${j.title}`,j.id)}break;
+  case'status':if(j&&j.status!==id){const old=j.status;j.status=id;if(DONE.includes(id))j.doneAt=j.doneAt||today();else j.doneAt='';if(id==='Odrzucone')j.rejAt=Date.now();autoEwid(j);touch(j);V.keep=true;act(`zmienił(a) status: ${old} → ${id} · ${j.title}`,j.id)}break;
   case'usesug':if(j){const t=$('#sug').textContent;const v=num(t.replace(/[^\d,.-]/g,''));j.price=r2(v);j.priceBy=ME;touch(j);V.keep=true;act(`ustalił(a) cenę ${zl(v)} → ${j.title}`,j.id)}break;
   case'quote':dlgQuote(j);break;
   case'plan':dlgPlan(j);break;
@@ -1104,10 +1127,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
     if((jj.plan||[]).some(p=>p.matId)&&!(jj.usage||[]).length)ask('Pobrać z magazynu materiały zaplanowane w wycenie? (Możesz to zrobić też później albo wpisywać na bieżąco)',()=>{jj.plan.filter(p=>p.matId&&M(p.matId)&&!M(p.matId).used&&!M(p.matId).del).forEach(p=>useMat(jj,'usage',p.matId,p.unit==='mm²'?p.cutL:p.amount,p.whole,'z wyceny',p.unit==='mm²'?p.cutW:0));act('pobrał(a) materiały z wyceny · '+jj.title,jj.id)});
     render();toast('Zlecenie w realizacji');}break;
   case'qdel':{const jj=J(id);if(jj)ask('Przenieść „'+jj.title+'” do kosza? Przez 7 dni możesz je przywrócić (zębatka → Kosz), potem zniknie na zawsze.',()=>{[...(jj.usage||[])].forEach(u=>unuse(jj,'usage',u.id));[...(jj.shUse||[])].forEach(u=>unuse(jj,'shUse',u.id));jj.del=true;jj.delAt=Date.now();touch(jj);act('przeniósł(osła) do kosza: '+jj.title,jj.id,null,{quiet:true});toast('W koszu – przez 7 dni możesz przywrócić');if(V.id)go('prace');else render()})}break;
-  case'qreject':{const jj=J(id);if(jj){jj.status='Odrzucone';touch(jj);act('klient zrezygnował: '+jj.title,jj.id,null,{quiet:true});toast('Przeniesione do „Zakończone” jako odrzucone');go('prace')}}break;
+  case'phview':{const p=(j.photos||[]).find(x=>x.id===id);photoGet(id).then(d=>modal(`<div class="row" style="margin-bottom:10px"><b class="sp">${esc(uname(p.by))} · ${ftime(p.t)}</b><button class="x" data-a="close">×</button></div><img src="${d||''}" style="width:100%;border-radius:8px"><div class="row" style="margin-top:12px"><button class="btn s d" data-a="phdel" data-id="${id}">Usuń zdjęcie</button><span class="sp"></span><button class="btn p" data-a="close">Zamknij</button></div>`))}break;
+  case'phdel':{const jj=J(V.id);if(jj)ask('Usunąć to zdjęcie?',async()=>{await photoDel(id);jj.photos=(jj.photos||[]).filter(x=>x.id!==id);touch(jj);act('usunął(ęła) zdjęcie → '+jj.title,jj.id)})}break;
+  case'phkeep':if(j){j.keepPhotos=true;touch(j);act('zachował(a) zdjęcia na stałe → '+j.title,j.id)}break;
+  case'phunkeep':if(j){j.keepPhotos=false;touch(j);act('cofnął(ęła) zachowanie zdjęć → '+j.title,j.id)}break;
+  case'qreject':{const jj=J(id);if(jj){jj.status='Odrzucone';jj.rejAt=Date.now();touch(jj);act('klient zrezygnował: '+jj.title,jj.id,null,{quiet:true});toast('Przeniesione do „Zakończone” jako odrzucone');go('prace')}}break;
   case'deljob':if(j)ask('Przenieść „'+j.title+'” do kosza? Materiały wrócą do magazynu. Przez 7 dni możesz przywrócić zlecenie (zębatka → Kosz).',()=>{[...j.usage].forEach(u=>unuse(j,'usage',u.id));[...(j.shUse||[])].forEach(u=>unuse(j,'shUse',u.id));j.del=true;j.delAt=Date.now();touch(j);act('przeniósł(osła) do kosza: '+j.title,j.id,null,{quiet:true});toast('W koszu – przez 7 dni możesz przywrócić');go('prace')});break;
   case'restore':{const jj=J(id);if(jj){jj.del=false;jj.delAt=null;touch(jj);act('przywrócił(a) z kosza: '+jj.title,jj.id);toast('Przywrócone')}}break;
-  case'purge':{const jj=J(id);if(jj)ask('Usunąć „'+jj.title+'” na zawsze?',()=>{const i=S.jobs.indexOf(jj);S.jobs[i]={id:jj.id,del:true,purged:true,upd:Date.now(),by:ME};act('usunął(ęła) na zawsze: '+jj.title)})}break;
+  case'purge':{const jj=J(id);if(jj)ask('Usunąć „'+jj.title+'” na zawsze?',()=>{(jj.photos||[]).forEach(p=>photoDel(p.id));const i=S.jobs.indexOf(jj);S.jobs[i]={id:jj.id,del:true,purged:true,upd:Date.now(),by:ME};act('usunął(ęła) na zawsze: '+jj.title)})}break;
   case'delclient':{const c=C(V.id);if(c)ask('Usunąć klienta '+c.name+'? Jego prace zostaną.',()=>{c.del=true;touch(c);act('usunął(ęła) klienta: '+c.name,null,null,{quiet:true});go('klienci')});}break;
   case'delmat':if(mat)ask('Usunąć '+matLabel(mat)+' z magazynu?',()=>{mat.del=true;touch(mat);closeModal();act('usunął(ęła) z magazynu: '+matLabel(mat))});break;
   case'unused':if(mat){mat.used=false;if(mat.restL)mat.L=mat.restL;touch(mat);closeModal();act('przywrócił(a) na stan: '+matLabel(mat))}break;
@@ -1143,6 +1170,7 @@ document.addEventListener('input',e=>{const t=e.target,a=t.dataset.a;
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.a==='showused'){V.f.used=t.checked;render();return}
   if(d.a==='mk'){V.f.mk=t.value;render();return}
+  if(d.a==='phadd'){const jj=J(V.id);if(jj&&t.files.length){toast('Dodaję zdjęcia…');addPhotos(jj,[...t.files])}return}
   if(d.a==='q2'){V.f.q2=t.value;render();return}
   if(d.a==='import'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const s=JSON.parse(x);if(s.partial){ask('Dopisać '+(s.jobs||[]).length+' pozycji z pliku do obecnych danych?',()=>{COLS.forEach(c=>(s[c]||[]).forEach(rec=>{if(!S[c].some(y=>y.id===rec.id))S[c].push(touch(rec))}));log('dopisał(a) dane z pliku: '+(s.label||''));save();render();toast('Dopisano')});return}if(!s.v)throw 0;ask('Zastąpić obecne dane kopią z pliku?',()=>{S=fix(s);S.started=true;log('wczytał(a) kopię danych');save();render();toast('Wczytano kopię')})}catch(err){toast('To nie jest plik kopii Kavern Ignis')}});return}
   if(d.need){V.f.need=V.f.need||{};V.f.need[d.need]=t.value;render();return}
@@ -1200,6 +1228,7 @@ function demo(){const s=blank();s.users[0].name='Ja';s.users[1].name='Pracownik'
 
 // ---------- start ----------
 render();try{history.replaceState({tab:'prace'},'')}catch(e){}
+setTimeout(()=>photoCleanup().catch(()=>{}),8000);
 if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===window&&!/claude|anthropic/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="firebase-config.js"></script>
@@ -1226,6 +1255,9 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
  window.cloudLogin=async()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await firebase.auth().signInWithPopup(p)}catch(e){if(/popup/.test(e.code||''))firebase.auth().signInWithRedirect(p);else{const x=$('#lerr');x&&(x.textContent='Nie udało się: '+(e.message||e))}}};
  window.cloudLogout=()=>{firebase.auth().signOut();LS.set('kavern-local','1')};
  window.cloudReady=()=>!!window.firebase;
+ window.cloudPhoto={async put(id,d,job){if(!user)return;await firebase.firestore().collection('kuznie').doc('p_'+id).set({d,job,t:Date.now(),by:user.email})},
+  async get(id){if(!user)return null;try{const x=await firebase.firestore().collection('kuznie').doc('p_'+id).get();return x.exists?x.data().d:null}catch(e){return null}},
+  async del(id){if(!user)return;await firebase.firestore().collection('kuznie').doc('p_'+id).delete()}};
  Promise.all([L(V+'firebase-app-compat.js')]).then(()=>Promise.all([L(V+'firebase-auth-compat.js'),L(V+'firebase-firestore-compat.js')])).then(()=>{
   firebase.initializeApp(FIREBASE_CONFIG);
   firebase.auth().onAuthStateChanged(u=>{user=u;if(unsub){unsub();unsub=null}ready=false;
