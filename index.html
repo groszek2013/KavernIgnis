@@ -663,7 +663,7 @@ function quoteText(j,dep){const t=T(j.type),cl=C(j.client),p=j.params||{};
   const lines=t.fields.filter(f=>p[f]).map(f=>`${f}: ${p[f]}`);
   return`Dzień dobry${cl?' '+cl.name.split(' ')[0]:''}!\n\nWycena: ${j.title}\n${j.desc?j.desc+'\n':''}${lines.length?'\n'+lines.join('\n')+'\n':''}\nCena: ${zl(j.price)}${dep?'\nZaliczka: '+zl(dep):''}${j.deadline?'\nPrzewidywany termin: '+fdate(j.deadline):''}\n\nPozdrawiam,\nKavern Ignis – Kuźnia`}
 function bizInfo(){const b=S.settings.biz||{};return b}
-function quoteNo(j){if(j.quoteNo)return j.quoteNo;const y=today().slice(0,4);S.settings.qseq=S.settings.qseq||{};const n=(S.settings.qseq[y]||0)+1;S.settings.qseq[y]=n;metaTouch();j.quoteNo=`W/${y}/${String(n).padStart(3,'0')}`;touch(j);return j.quoteNo}
+function quoteNo(j,peek){if(j.quoteNo)return j.quoteNo;if(peek){const y=today().slice(0,4);return`W/${y}/${String(((S.settings.qseq||{})[y]||0)+1).padStart(3,'0')}`}const y=today().slice(0,4);S.settings.qseq=S.settings.qseq||{};const n=(S.settings.qseq[y]||0)+1;S.settings.qseq[y]=n;metaTouch();j.quoteNo=`W/${y}/${String(n).padStart(3,'0')}`;touch(j);return j.quoteNo}
 function quoteHTML(j,o){const t=T(j.type),cl=C(j.client),p=j.params||{},b=bizInfo();const rows=t.fields.filter(f=>p[f]);
   const valid=o.days?(()=>{const d=new Date();d.setDate(d.getDate()+o.days);return d.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})})():'';
   const brk=o.split?(()=>{const cl2=p=>{const m=p.matId&&M(p.matId);if(!m)return p.label;const n=m.mode==='piece'?(m.grade||m.name):m.name.replace(/\s*\(.*?\)/g,'');return n+(p.unit==='mm'?(p.whole?'':' – '+nf(p.amount)+' mm'):p.amount?' – '+nf(p.amount)+' '+p.unit:'')};const vis=p=>{const m=p.matId&&M(p.matId);return!m||!['paliwo','scierne','chemia','spaw'].includes(m.cat)};const items=(j.plan||[]).length?j.plan.filter(vis).map(p=>[cl2(p),p.cost]):(j.usage||[]).length?j.usage.filter(vis).map(u=>[cl2(u),u.cost]):num((j.est||{}).mat)?[['Materiały',num(j.est.mat)]]:[];
@@ -702,25 +702,35 @@ async function makePDF(j,o){
    return pdf.output('blob');}finally{box.remove()}}
 function dlgQuote(j){if(!num(j.price))return toast('Najpierw wpisz cenę uzgodnioną (albo „Ustaw jako cenę”).');const b=bizInfo();
   modal(`<h2>Wycena dla klienta</h2>
-  <div class="two">${fld('Zaliczka (zł, opcjonalnie)',`<input name="dep" inputmode="decimal" value="${esc(j.quoteDep||'')}">`)}${fld('Wycena ważna (dni)',`<input name="days" inputmode="numeric" value="${esc(b.days??14)}">`)}</div>
+  <div class="two">${fld('Zaliczka (zł, opcjonalnie)',`<input name="dep" inputmode="decimal" value="${esc(j.quoteDep||'')}">`)}${fld('Wycena ważna (dni)',`<input name="days" inputmode="numeric" value="${esc(j.quoteDays??b.days??14)}">`)}</div>
   <label class="row sm" style="margin-bottom:10px;gap:6px"><input type="checkbox" name="by" ${j.quoteShowBy!==false?'checked':''} style="width:20px;min-height:20px"> Podpisz: „Wycenę przygotował(a): ${esc(U(ME)?.name||'')}”</label>${['Ja','Pracownik'].includes(U(ME)?.name)?'<div class="hint warn" style="margin-top:-6px">Wpisz imię i nazwisko w Więcej → Ustawienia → Osoby, żeby na wycenie nie było „'+esc(U(ME).name)+'”.</div>':''}
   <label class="row sm" style="margin-bottom:10px;gap:6px"><input type="checkbox" name="split" ${j.quoteSplit!==false?'checked':''} style="width:20px;min-height:20px"> Rozpisz na PDF: materiały i robocizna</label><div class="hint" style="margin-top:-6px">Klient zobaczy tylko materiały na sam wyrób (stal, rękojeść, mosiądz, Kydex, pudełko). Gaz, opał, papiery, taśmy i chemia wchodzą w robociznę.</div>
   ${fld('Uwagi na wycenie',`<textarea name="note" style="min-height:60px">${esc(j.quoteNote??b.note??'')}</textarea>`)}
   <div class="hint">Stałe uwagi i Twoje dane kontaktowe na stopce ustawisz w Więcej → Ustawienia → Dane na wycenie.</div>
-  <button class="btn p full" id="pdf">PDF z logo – wyślij klientowi</button>
+  <button class="btn p full" id="pdf">Podgląd PDF</button>
   <details style="margin-top:12px"><summary class="mu sm" style="cursor:pointer;min-height:36px">Albo zwykła wiadomość tekstowa</summary><textarea name="txt" style="min-height:180px;margin-top:8px">${esc(quoteText(j,num(j.quoteDep)))}</textarea><button class="btn s" id="cp" style="margin-top:8px">Kopiuj tekst</button></details>
   <div class="row" style="margin-top:12px"><button class="btn" data-a="close">Zamknij</button></div>`,o=>{
    const opts=()=>({by:mv(o,'by').checked?(U(ME)?.name||''):'',split:mv(o,'split').checked,dep:num(mv(o,'dep').value),days:Math.round(num(mv(o,'days').value)),note:mv(o,'note').value.trim(),no:quoteNo(j)});
    mv(o,'dep').oninput=()=>mv(o,'txt').value=quoteText(j,num(mv(o,'dep').value));
    const sent=how=>{const op=opts();j.quoteDep=op.dep||'';j.quoteNote=op.note;j.quoteSplit=op.split;j.quoteShowBy=!!op.by;j.quoteBy=ME;j.quoteAt=Date.now();if(j.status==='Zapytanie')j.status='Wycena';touch(j);act(`przygotował(a) wycenę ${op.no} (${how}) → ${j.title}`,j.id,null,{quiet:true});V.keep=true;render()};
    o.querySelector('#cp').onclick=()=>{const t=mv(o,'txt');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>toast('Skopiowane. Wklej klientowi w Messengerze.'),()=>{document.execCommand('copy');toast('Skopiowane.')});sent('tekst')};
-   o.querySelector('#pdf').onclick=async e=>{const btn=e.currentTarget;{const op0=opts();if(op0.split){const sm=planSum(j)+num((j.est||{}).mat);if(sm>num(j.price))toast('Uwaga: materiały są droższe niż cena')}}btn.disabled=true;btn.textContent='Robię PDF…';
-    try{const op=opts();const blob=await makePDF(j,op);const name=`Wycena ${op.no.replace(/\//g,'-')} ${(j.title||'').replace(/[^\p{L}\d ]/gu,'').slice(0,40)}.pdf`.replace(/\s+/g,' ');
+   o.querySelector('#pdf').onclick=()=>{const op=opts();op.no=quoteNo(j,true);if(op.split){const sm=planSum(j)+num((j.est||{}).mat);if(sm>num(j.price))toast('Uwaga: materiały są droższe niż cena')}
+    j.quoteDep=op.dep||'';j.quoteNote=op.note;j.quoteSplit=op.split;j.quoteShowBy=!!op.by;j.quoteDays=op.days;save();dlgPreview(j,op)}})}
+function dlgPreview(j,op){
+  modal(`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Podgląd wyceny</h2><button class="x" data-a="close">×</button></div>
+  <div id="pv" style="border-radius:8px;overflow:hidden;box-shadow:0 4px 20px #0008;background:#fff"><div id="pvi" style="transform-origin:0 0;width:794px">${quoteHTML(j,op)}</div></div>
+  <div class="hint" style="margin-top:8px">Tak klient zobaczy PDF. Coś nie tak? Wróć i popraw cenę, opis, parametry albo uwagi.</div>
+  <div class="row" style="margin-top:10px"><button class="btn" id="back">‹ Popraw</button><span class="sp"></span><button class="btn p" id="send">Wyślij klientowi</button></div>`,o=>{
+   const fit=()=>{const w=o.querySelector('#pv').clientWidth,k=w/794,inner=o.querySelector('#pvi');inner.style.transform=`scale(${k})`;o.querySelector('#pv').style.height=inner.firstElementChild.offsetHeight*k+'px'};
+   requestAnimationFrame(fit);setTimeout(fit,120);
+   o.querySelector('#back').onclick=()=>dlgQuote(j);
+   o.querySelector('#send').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='Robię PDF…';
+    try{op.no=quoteNo(j);const blob=await makePDF(j,op);const name=`Wycena ${op.no.replace(/\//g,'-')} ${(j.title||'').replace(/[^\p{L}\d ]/gu,'').slice(0,40)}.pdf`.replace(/\s+/g,' ');
      const file=new File([blob],name,{type:'application/pdf'});
      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Wycena – Kavern Ignis'})}catch(x){}}
      else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast('PDF zapisany w Pobranych')}
-     window.__lastPDF=blob;sent('PDF')}catch(err){toast('Nie udało się zrobić PDF (sprawdź internet przy pierwszym użyciu)')}
-    btn.disabled=false;btn.textContent='PDF z logo – wyślij klientowi'}})}
+     window.__lastPDF=blob;j.quoteBy=ME;j.quoteAt=Date.now();if(j.status==='Zapytanie')j.status='Wycena';touch(j);closeModal();act(`przygotował(a) wycenę ${op.no} (PDF) → ${j.title}`,j.id,null,{quiet:true});V.keep=true;render()}
+    catch(err){toast('Nie udało się zrobić PDF (sprawdź internet przy pierwszym użyciu)');btn.disabled=false;btn.textContent='Wyślij klientowi'}}})}
 
 // ---------- zdarzenia ----------
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;const a=b.dataset.a,id=b.dataset.id;const j=(V.tab==='prace'||V.tab==='wyceny')&&V.id?J(V.id):null;
