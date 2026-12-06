@@ -198,7 +198,7 @@ const defCats=()=>DEF_CATS.map(([id,name,mode,ws,group])=>({id,name,mode,ws:!!ws
 const catList=()=>S.cats&&S.cats.length?S.cats:defCats();
 const catGroup=id=>(catList().find(c=>c.id===id)||{}).group||'Inne';
 const groupsList=()=>[...new Set(catList().map(c=>c.group||c.name))];
-function catSelect(name,val){return`<select name="${name}">${groupsList().map(g=>`<optgroup label="${esc(g)}">${catList().filter(c=>(c.group||c.name)===g).map(c=>`<option value="${esc(c.id)}" ${c.id===val?'selected':''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}</select>`}
+function catSelect(name,val,withNew){return`<select name="${name}">${groupsList().map(g=>`<optgroup label="${esc(g)}">${catList().filter(c=>(c.group||c.name)===g).map(c=>`<option value="${esc(c.id)}" ${c.id===val?'selected':''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}${withNew?'<option value="__new">+ Nowa kategoria…</option>':''}</select>`}
 const cats=()=>(S.cats&&S.cats.length?S.cats:defCats()).map(c=>[c.id,c.name,c.mode]);
 const isWs=id=>!!((S.cats||defCats()).find(c=>c.id===id)||{}).ws;
 const catName=c=>(cats().find(x=>x[0]===c)||[0,'Inne'])[1];
@@ -785,7 +785,8 @@ function unitSel(n,v){return`<select name="${n}">${opt([['mm','mm'],['cm','cm'],
 function toMM(v,u){return num(v)*(u==='m'?1000:u==='cm'?10:1)}
 function dlgMat(cat0){const cat=cat0||(V.f.cat&&V.f.cat!=='all'?V.f.cat:(catList().find(c=>(c.group||c.name)===V.f.grp)||{id:'stal'}).id);
   modal(`<h2>Dodaj materiał</h2>
-  ${fld('Kategoria',catSelect('cat',cat))}
+  <div class="row" style="align-items:flex-end;flex-wrap:nowrap"><div class="sp">${fld('Kategoria',catSelect('cat',cat,true))}</div><button class="btn s" data-a="catset" style="margin-bottom:12px">Edytuj</button></div>
+  <div id="nwc" class="card" style="display:none;background:#0e0b0a;padding:12px">${fld('Nazwa nowej kategorii','<input name="nc" placeholder="np. G10, Mikarta, Pasy 40p">')}${fld('Sekcja',`<select name="ncg">${groupsList().map(g=>`<option>${esc(g)}</option>`).join('')}<option value="__new">+ nowa sekcja…</option></select>`)}<div id="ncgn" style="display:none">${fld('Nazwa nowej sekcji','<input name="ncgn">')}</div><button class="btn s p" id="ncok">Dodaj kategorię</button></div>
   ${fld('Jak go liczysz?',`<select name="mode">${opt([['piece','Konkretne kawałki z wymiarami (stal, drewno, pręt)'],['qty','Na ilość (kg, m, m², szt, butle, arkusze…)']],'')}</select>`)}
   <div id="pc">
    <div class="two">${fld('Materiał / gatunek',`<input name="grade" list="grades" placeholder="np. 80CrV2, stal miękka S235, mosiądz, dąb">`)}${fld('Opis (opcjonalnie)',`<input name="name" placeholder="np. klocek na rękojeść">`)}</div>
@@ -808,7 +809,10 @@ function dlgMat(cat0){const cat=cat0||(V.f.cat&&V.f.cat!=='all'?V.f.cat:(catList
   <datalist id="grades">${[...new Set(['80CrV2','NCV1','50HF','N690','4H13','75Ni8','15N20','Stal miękka S235','C45','Dąb','Heban','G10','Mosiądz','Miedź'].concat(live('mats').map(m=>m.grade).filter(Boolean)))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
   <datalist id="sups">${[...new Set(live('mats').map(m=>m.supplier).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
   <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Dodaj</button></div>`,o=>{
-    const def=()=>{const c=cats().find(x=>x[0]===mv(o,'cat').value)||['','','qty'];mv(o,'mode').value=c[2];sw()};
+    const def=()=>{if(mv(o,'cat').value==='__new'){o.querySelector('#nwc').style.display='';mv(o,'nc').focus();return}o.querySelector('#nwc').style.display='none';const c=cats().find(x=>x[0]===mv(o,'cat').value)||['','','qty'];mv(o,'mode').value=c[2];sw()};
+    mv(o,'ncg').onchange=()=>o.querySelector('#ncgn').style.display=mv(o,'ncg').value==='__new'?'':'none';
+    o.querySelector('#ncok').onclick=()=>{const n=mv(o,'nc').value.trim();let g=mv(o,'ncg').value;if(g==='__new')g=mv(o,'ncgn').value.trim();if(!n||!g)return toast('Wpisz nazwę i sekcję');const id='c'+uid();S.cats=catList();S.cats.push({id,name:n,group:g,mode:/stal|drew|metal|kydex|skór|g10|mikart/i.test(n+' '+g)?'piece':'qty',ws:false});metaTouch();log('dodał(a) kategorię '+n+' w sekcji '+g);save();
+      mv(o,'cat').outerHTML=catSelect('cat',id,true);mv(o,'cat').onchange=def;def();toast('Dodano kategorię '+n)};
     const sw=()=>{const p=mv(o,'mode').value==='piece';o.querySelector('#pc').style.display=p?'':'none';o.querySelector('#qt').style.display=p?'none':''};
     const shp=()=>{const v=mv(o,'shape').value;o.querySelector('#shR').style.display=v==='flat'?'none':'';o.querySelector('#shF').style.display=v==='flat'?'':'none';o.querySelector('#dl').textContent=v==='square'?'Bok':'Fi'};
     mv(o,'shape').onchange=shp;shp();
@@ -1008,7 +1012,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'fprace':V.f.prace=id;render();break;
   case'goprace':V.f.prace=id;go('prace');break;
   case'gear':go('wiecej');break;
-  case'catset':V.f.set='kategorie';go('wiecej','set');break;
+  case'catset':closeModal();V.f.set='kategorie';go('wiecej','set');break;
   case'addcat':modal(`<h2>Nowa kategoria</h2>${fld('Nazwa (np. G10, Mikarta, Pasy 40p)','<input name="n" autofocus>')}${fld('Sekcja',`<select name="g">${groupsList().map(g=>`<option ${g===V.f.grp?'selected':''}>${esc(g)}</option>`).join('')}<option value="__new">+ nowa sekcja…</option></select>`)}<div id="ng" style="display:none">${fld('Nazwa nowej sekcji','<input name="ng">')}</div>${fld('Jak liczysz',`<select name="mode">${opt([['piece','kawałki z wymiarami'],['qty','na ilość']],'piece')}</select>`)}<label class="row sm" style="gap:6px;margin-bottom:12px"><input type="checkbox" name="ws" style="width:20px;min-height:20px"> warsztatowy (klient nie widzi na wycenie)</label><div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Dodaj</button></div>`,o=>{mv(o,'g').onchange=()=>o.querySelector('#ng').style.display=mv(o,'g').value==='__new'?'':'none';o.querySelector('#ok').onclick=()=>{const n=mv(o,'n').value.trim();let g=mv(o,'g').value;if(g==='__new')g=mv(o,'ng').value.trim();if(!n||!g)return toast('Wpisz nazwę i sekcję');S.cats=catList();S.cats.push({id:'c'+uid(),name:n,group:g,mode:mv(o,'mode').value,ws:mv(o,'ws').checked});metaTouch();closeModal();act(`dodał(a) kategorię ${n} w sekcji ${g}`)}});break;
   case'delcat':{const c=S.cats.find(x=>x.id===id);const n=live('mats').filter(m=>m.cat===id).length;if(n){toast('Najpierw przenieś '+n+' pozycji z tej kategorii do innej');break}ask('Usunąć kategorię „'+c.name+'”?',()=>{S.cats=S.cats.filter(x=>x.id!==id);metaTouch();act('usunął(ęła) kategorię: '+c.name)})}break;
   case'install':doInstall();break;
