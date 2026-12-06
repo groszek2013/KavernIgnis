@@ -192,7 +192,7 @@ const KEY='kavern-v1'+(DEMO?'-demo':'');
 
 // ---------- słowniki ----------
 const COLS=['clients','mats','jobs','buys','sales'];
-const CATS=[['stal','Stal','piece'],['drewno','Drewno i rękojeści','piece'],['metale','Mosiądz, miedź, inne metale','piece'],['kydex','Kydex i pochwy','qty'],['scierne','Materiały ścierne','qty'],['paliwo','Opał i gaz','qty'],['spaw','Materiały spawalnicze','qty'],['chemia','Chemia (borax, chlorek żelaza…)','qty'],['akcesoria','Akcesoria i montaż','qty'],['inne','Inne','qty']];
+const CATS=[['stal','Stal','piece'],['drewno','Drewno i rękojeści','piece'],['metale','Mosiądz, miedź, inne metale','piece'],['kydex','Kydex i pochwy','piece'],['scierne','Materiały ścierne','qty'],['paliwo','Opał i gaz','qty'],['spaw','Materiały spawalnicze','qty'],['chemia','Chemia (borax, chlorek żelaza…)','qty'],['akcesoria','Akcesoria i montaż','qty'],['inne','Inne','qty']];
 const catName=c=>(CATS.find(x=>x[0]===c)||[0,'Inne'])[1];
 const UNITS=['szt','m','m²','kg','g','l','ml','arkusz','opak.'];
 const ST_Z=['Zapytanie','Wycena','Uzgodnione','W realizacji','Gotowe do odbioru','Rozliczone','Odrzucone'];
@@ -200,7 +200,7 @@ const ST_S=['W produkcji','Na stanie','Zarezerwowane','Sprzedane'];
 const ST_CLS={'Zapytanie':'','Wycena':'s1','Uzgodnione':'s2','W realizacji':'s3','Gotowe do odbioru':'s4','Rozliczone':'s5','Odrzucone':'s6','W produkcji':'s3','Na stanie':'s4','Zarezerwowane':'s1','Sprzedane':'s5'};
 const DONE=['Rozliczone','Sprzedane'],DEAD=['Odrzucone'];
 const SOURCES=['Messenger','Instagram','TikTok','Telefon','Jarmark / pokaz','Osobiście','Polecenie','Inne'];
-const EXTRAS=['Pochwa','Pudełko','Karta produktu','Certyfikat','Naklejka'];
+const EXTRAS=['Pudełko','Karta produktu','Certyfikat','Naklejka'];
 const STAGES=['Przygotowanie materiału','Cięcie','Kucie','Prostowanie','Obróbka mechaniczna','Szlifowanie','Wiercenie','Hartowanie i odpuszczanie','Wykańczanie','Rękojeść','Pochwa','Montaż','Spawanie','Kontrola i pakowanie'];
 const UCOL=['#e2672b','#a9bccf','#79c27d','#e3ad42','#c78bd6'];
 function defTypes(){return[
@@ -237,16 +237,22 @@ function targetRate(){const i=num(S.settings.income),h=num(S.settings.hours);ret
 // ---------- magazyn: obliczenia ----------
 const SHAPES=[['flat','Płaskownik / blacha / klocek'],['round','Pręt okrągły (fi)'],['square','Pręt kwadratowy']];
 const isRod=m=>m.shape==='round'||m.shape==='square';
-function dims(m){if(isRod(m)){const p=[];if(num(m.D))p.push((m.shape==='round'?'fi ':'kw. ')+nf(m.D));if(num(m.L))p.push(nf(m.L));return p.length?p.join(' × ')+' mm':''}const p=[m.L,m.W,m.T].filter(x=>num(x)>0).map(nf);return p.length?p.join('×')+' mm':''}
+function dims(m){if(isRod(m)){const p=[];if(num(m.D))p.push((m.shape==='round'?'fi ':'kw. ')+nf(m.D));if(num(m.L))p.push(nf(m.L));return p.length?p.join(' × ')+' mm':''}const p=[m.L,m.W,m.T].filter(x=>num(x)>0).map(nf);const full=num(m.L)*num(m.W);return(p.length?p.join('×')+' mm':'')+(m.area!=null&&full&&m.area<full-1?' · zostało '+Math.max(0,Math.round(m.area/full*100))+'%':'')}
+function areaOf(m){return m.area!=null?num(m.area):num(m.L)*num(m.W)}
+function uTxt(u){return u.unit==='mm²'?nf(u.cutL)+'×'+nf(u.cutW)+' mm':u.unit==='mm'?(u.whole?'cały kawałek':nf(u.amount)+' mm'):nf(u.amount)+' '+(u.unit||'')}
 function matLabel(m){return m.mode==='piece'?[m.grade||m.name,dims(m)].filter(Boolean).join(' · '):m.name}
 function matStock(m){return m.mode==='piece'?(m.used?'zużyty':dims(m)):nf(m.qty)+' '+m.unit}
-function useMat(target,list,matId,amt,whole,note){
-  const m=M(matId);if(!m)return;let u={id:uid(),matId,t:Date.now(),by:ME,note:note||''};
-  if(m.mode==='piece'){
+function useMat(target,list,matId,amt,whole,note,w2){
+  const m=M(matId);if(!m)return;let u={id:uid(),matId,t:Date.now(),by:ME,note:note||''};target[list]=target[list]||[];
+  if(m.mode==='piece'&&!whole&&num(w2)>0&&!isRod(m)){
+    const tot=areaOf(m),a=Math.min(num(amt)*num(w2),tot),cost=tot?num(m.price)*a/tot:0;
+    Object.assign(u,{label:matLabel(m),amount:r2(a),unit:'mm²',cutL:num(amt),cutW:num(w2),cost:r2(cost)});
+    m.area=r2(tot-a);m.price=r2(num(m.price)-cost);if(m.area<=0){m.used=true}
+  }else if(m.mode==='piece'){
     const L=num(m.L),take=whole||!L?L:Math.min(num(amt),L);
     const cost=whole||!L?num(m.price):num(m.price)*take/L;
     Object.assign(u,{label:matLabel(m),amount:take,unit:'mm',whole:!!whole||!L,cost:r2(cost)});
-    if(u.whole){m.used=true;m.restL=L;}else{m.L=r2(L-take);m.price=r2(num(m.price)-cost);if(m.L<=0){m.used=true;m.restL=0}}
+    if(u.whole){m.used=true;m.restL=L;}else{if(m.area!=null&&L)m.area=r2(m.area*(L-take)/L);m.L=r2(L-take);m.price=r2(num(m.price)-cost);if(m.L<=0){m.used=true;m.restL=0}}
   }else{
     const a=num(amt),cost=a*num(m.unitCost);
     Object.assign(u,{label:m.name,amount:a,unit:m.unit,cost:r2(cost)});m.qty=r2(num(m.qty)-a);
@@ -255,7 +261,8 @@ function useMat(target,list,matId,amt,whole,note){
 }
 function unuse(target,list,uidv){
   const i=target[list].findIndex(x=>x.id===uidv);if(i<0)return;const u=target[list][i],m=M(u.matId);
-  if(m){if(m.mode==='piece'){if(u.whole){m.used=false;if(m.restL!==undefined)m.L=m.restL}else{m.L=r2(num(m.L)+u.amount);m.used=false}m.price=r2(num(m.price)+(u.whole?0:u.cost));if(u.whole&&!num(m.price))m.price=u.cost}else m.qty=r2(num(m.qty)+u.amount);touch(m)}
+  if(m&&u.unit==='mm²'){m.area=r2(areaOf(m)+u.amount);m.price=r2(num(m.price)+u.cost);m.used=false;touch(m)}
+  else if(m){if(m.mode==='piece'){if(u.whole){m.used=false;if(m.restL!==undefined)m.L=m.restL}else{m.L=r2(num(m.L)+u.amount);m.used=false}m.price=r2(num(m.price)+(u.whole?0:u.cost));if(u.whole&&!num(m.price))m.price=u.cost}else m.qty=r2(num(m.qty)+u.amount);touch(m)}
   target[list].splice(i,1);touch(target);
 }
 function buy(label,cost,date,supplier,kind,matId){S.buys.push(touch({id:uid(),label,cost:r2(cost),date:date||today(),supplier:supplier||'',kind:kind||'mat',matId:matId||null}))}
@@ -267,9 +274,9 @@ function calc(j){
   let hours=0,ownerH=0,wages=0;const byU={};
   (j.hours||[]).forEach(h=>{const v=num(h.h);hours+=v;byU[h.who]=(byU[h.who]||0)+v;if(h.who===owner().id)ownerH+=v;else wages+=v*num(U(h.who)?.rate)});
   const paid=(j.pays||[]).reduce((a,p)=>a+num(p.amt),0),price=num(j.price);
-  const petty=j.petty?num(j.pettyAmt):0;
-  const cost=mat+ext+petty+wages,profit=price-cost;
-  return{mat,ext,petty,hours,ownerH,wages,byU,paid,price,cost,profit,rest:price-paid,rate:ownerH?profit/ownerH:null};
+  const petty=j.petty?num(j.pettyAmt):0,sh=(j.shUse||[]).reduce((a,u)=>a+num(u.cost),0)+num(j.shCost);
+  const cost=mat+ext+petty+sh+wages,profit=price-cost;
+  return{mat,ext,petty,sh,hours,ownerH,wages,byU,paid,price,cost,profit,rest:price-paid,rate:ownerH?profit/ownerH:null};
 }
 // ---------- ewidencja ----------
 const READY=['Gotowe do odbioru','Rozliczone','Na stanie','Zarezerwowane','Sprzedane'];
@@ -288,7 +295,7 @@ function salesRows(){const r=[];
 function qSum(q){return salesRows().filter(x=>qOf(x.date)===q).reduce((a,x)=>a+x.val,0)}
 function planSum(j){return(j.plan||[]).reduce((a,p)=>a+num(p.cost),0)}
 function sugPrice(j){const e=j.est||{};return(planSum(j)+num(e.mat)+num(e.ext)+num(e.h)*num(e.rate||targetRate()))*(1+num(e.margin)/100)}
-function priceCost(m,amt,whole){if(m.mode==='piece'){const L=num(m.L);return whole||!L?num(m.price):num(m.price)*Math.min(num(amt),L)/L}return num(amt)*num(m.unitCost)}
+function priceCost(m,amt,whole,w2){if(m.mode==='piece'&&!whole&&num(w2)>0&&!isRod(m)){const t=areaOf(m);return t?num(m.price)*Math.min(num(amt)*num(w2),t)/t:0}if(m.mode==='piece'){const L=num(m.L);return whole||!L?num(m.price):num(m.price)*Math.min(num(amt),L)/L}return num(amt)*num(m.unitCost)}
 function isActive(j){return!DONE.includes(j.status)&&!DEAD.includes(j.status)}
 function jobsOf(f){return live('jobs').filter(f)}
 function doneDate(j){return j.doneAt||''}
@@ -480,7 +487,7 @@ function vJob(j){
 
   <div class="card"><h3>Wycena</h3>
    <div class="row" style="margin-bottom:6px"><b class="sp sm">Materiały z magazynu (ceny same się liczą)</b><button class="btn s" data-a="plan">+ Dodaj</button></div>
-   ${(j.plan||[]).length?`<table style="margin-bottom:8px">${j.plan.map(p=>`<tr><td>${esc(p.label)}<div class="sm mu">${p.matId?(p.unit==='mm'?(p.whole?'cały kawałek':nf(p.amount)+' mm'):nf(p.amount)+' '+esc(p.unit)):'do kupienia'}</div></td><td class="n">${zl(p.cost)}</td><td class="n"><button class="x" data-a="delplan" data-id="${p.id}">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem materiały</td><td class="n">${zl(planSum(j))}</td><td></td></tr></table>
+   ${(j.plan||[]).length?`<table style="margin-bottom:8px">${j.plan.map(p=>`<tr><td>${esc(p.label)}<div class="sm mu">${p.matId?esc(uTxt(p)):'do kupienia'}</div></td><td class="n">${zl(p.cost)}</td><td class="n"><button class="x" data-a="delplan" data-id="${p.id}">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem materiały</td><td class="n">${zl(planSum(j))}</td><td></td></tr></table>
     ${!(j.usage||[]).length&&j.plan.some(p=>p.matId)?'<button class="btn s" data-a="plan2use" style="margin-bottom:10px">Klient zaakceptował – pobierz te materiały z magazynu</button>':''}`:'<div class="hint">Wybierz stal, rękojeść, gaz, Kydex… z ilością. Nic nie schodzi ze stanu, to tylko wycena.</div>'}
    <div class="two">${fld('Inne materiały, ręcznie (zł)',`<input inputmode="decimal" data-je="mat" value="${esc(est.mat||'')}">`)}${fld('Dodatki: pochwa, pudełko… (zł)',`<input inputmode="decimal" data-je="ext" value="${esc(est.ext||'')}">`)}</div>
    <div class="three">${fld('Szacowane godziny',`<input inputmode="decimal" data-je="h" value="${esc(est.h||'')}">`)}${fld('Stawka (zł/h)',`<input inputmode="decimal" data-je="rate" value="${esc(est.rate||'')}" placeholder="${tr?r2(tr):'np. 40'}">`)}${fld('Narzut %',`<input inputmode="decimal" data-je="margin" value="${esc(est.margin||'')}" placeholder="0">`)}</div>
@@ -492,9 +499,14 @@ function vJob(j){
 
   <button class="btn full" data-a="jt" data-id="r" style="margin-bottom:12px">Dalej: realizacja ›</button>`:''}
   ${jt==='r'?`<div class="card"><div class="row"><h3 class="sp">Zużyte materiały</h3><button class="btn s" data-a="use" data-id="job">+ Z magazynu</button></div>
-   ${(j.usage||[]).length?`<table>${j.usage.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${u.unit==='mm'?(u.whole?'cały kawałek':nf(u.amount)+' mm'):nf(u.amount)+' '+esc(u.unit)}${u.note?' · '+esc(u.note):''} · ${esc(uname(u.by))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unuse" data-id="${u.id}" title="Cofnij do magazynu">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem</td><td class="n">${zl(c.mat)}</td><td></td></tr></table>`:'<div class="empty">Dodaj stal, rękojeść, gaz, taśmy, papiery… Ilość zejdzie z magazynu.</div>'}
+   ${(j.usage||[]).length?`<table>${j.usage.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${esc(uTxt(u))}${u.note?' · '+esc(u.note):''} · ${esc(uname(u.by))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unuse" data-id="${u.id}" title="Cofnij do magazynu">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem</td><td class="n">${zl(c.mat)}</td><td></td></tr></table>`:'<div class="empty">Dodaj stal, rękojeść, gaz, taśmy, papiery… Ilość zejdzie z magazynu.</div>'}
   </div>
 
+  ${j.type==='noz'||j.shKind||(j.shUse||[]).length?`<div class="card"><h3>Pochwa</h3>
+   ${fld('Rodzaj pochwy',`<select data-jf="shKind">${opt([['','bez pochwy'],['Kydex','Kydex'],['Skóra','Skóra'],['Drewno','Drewno'],['Inna','Inna']],j.shKind||'')}</select>`)}
+   ${j.shKind?`${(j.shUse||[]).length?`<table>${j.shUse.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${esc(uTxt(u))} · ${esc(uname(u.by))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unsh" data-id="${u.id}">×</button></td></tr>`).join('')}<tr class="tot"><td>Pochwa razem</td><td class="n">${zl(c.sh)}</td><td></td></tr></table>`:'<div class="hint">Dodaj Kydex, nity, śruby, skórę… z magazynu. Kydex z arkusza: wpisz wymiary wycinka.</div>'}
+   <div class="row" style="margin-top:8px"><button class="btn s" data-a="use" data-id="sheath">+ Materiał na pochwę</button><span class="sp"></span><span class="sm mu">inne koszty</span><input inputmode="decimal" data-jf="shCost" value="${esc(j.shCost||'')}" placeholder="0" style="width:80px;text-align:right"> zł</div>`:''}
+  </div>`:''}
   <div class="card"><div class="row"><h3 class="sp">Dodatki</h3></div>
    ${(j.extras||[]).length?`<table>${j.extras.map(e=>`<tr><td>${esc(e.name)}</td><td class="n"><input inputmode="decimal" data-ex="${e.id}" value="${esc(e.cost||'')}" style="width:90px;min-height:34px;padding:5px 8px;text-align:right"> zł</td><td class="n"><button class="x" data-a="delext" data-id="${e.id}">×</button></td></tr>`).join('')}</table>`:''}
    <div class="chips" style="flex-wrap:wrap;margin-top:8px">${EXTRAS.map(x=>`<button class="chip" data-a="addext" data-id="${x}">+ ${x}</button>`).join('')}<button class="chip" data-a="addext" data-id="">+ Inny</button></div>
@@ -519,6 +531,7 @@ function vJob(j){
    <table>
     <tr><td>Cena</td><td class="n">${zl(c.price)}</td></tr>
     <tr><td>Materiały</td><td class="n">− ${zl(c.mat)}</td></tr>
+    ${c.sh?`<tr><td>Pochwa${j.shKind?' ('+esc(j.shKind)+')':''}</td><td class="n">− ${zl(c.sh)}</td></tr>`:''}
     <tr><td>Dodatki</td><td class="n">− ${zl(c.ext)}</td></tr>
     ${j.petty?`<tr><td>Drobne materiały (ryczałt)</td><td class="n">− ${zl(c.petty)}</td></tr>`:''}
     ${c.wages||S.users.slice(1).some(u=>c.byU[u.id])?`<tr><td>Praca pracownika${S.users.slice(1).some(u=>c.byU[u.id]&&!num(u.rate))?'<div class="sm warn">ustaw jego stawkę w Ustawieniach</div>':''}</td><td class="n">− ${zl(c.wages)}</td></tr>`:''}
@@ -793,14 +806,14 @@ function dlgMatView(m){const isP=m.mode==='piece';
    <div id="shR" class="two">${fld('<b id="dl">Fi</b> (mm)',`<input name="D" inputmode="decimal" value="${esc(m.D||'')}">`)}${fld('Długość mm',`<input name="RL" inputmode="decimal" value="${esc(m.L||'')}">`)}</div>
    ${fld('Wartość tego kawałka (zł)',`<input name="price" inputmode="decimal" value="${esc(r2(m.price)||'')}">`)}
    <div class="hint">Po odcięciu aplikacja sama zmniejsza długość i wartość. Jeśli odciąłeś „na oko”, popraw długość tutaj.${m.origLabel||m.origDims?' Na początku: '+esc(m.origLabel||dims({L:m.origDims[0],W:m.origDims[1],T:m.origDims[2]}))+(m.origPrice?' za '+zl(m.origPrice):''):''}</div>
-   ${m.pack?`<h3 style="margin-top:12px">Składniki pakietu</h3>${(m.parts||[]).length?`<table>${m.parts.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${u.unit==='mm'?(u.whole?'cały kawałek':nf(u.amount)+' mm'):nf(u.amount)+' '+esc(u.unit)}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unpart" data-id="${u.id}">×</button></td></tr>`).join('')}</table>`:'<div class="empty">Dodaj warstwy stali, borax, opał…</div>'}<button class="btn s" data-a="use" data-id="pack" style="margin-bottom:12px">+ Składnik z magazynu</button>`:''}`
+   ${m.pack?`<h3 style="margin-top:12px">Składniki pakietu</h3>${(m.parts||[]).length?`<table>${m.parts.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${esc(uTxt(u))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unpart" data-id="${u.id}">×</button></td></tr>`).join('')}</table>`:'<div class="empty">Dodaj warstwy stali, borax, opał…</div>'}<button class="btn s" data-a="use" data-id="pack" style="margin-bottom:12px">+ Składnik z magazynu</button>`:''}`
   :`${fld('Nazwa',`<input name="name" value="${esc(m.name)}">`)}
    <div class="three">${fld('Na stanie',`<input name="qty" inputmode="decimal" value="${esc(m.qty)}">`)}${fld('Jednostka',`<select name="unit">${opt(UNITS,m.unit)}</select>`)}${fld('Koszt za jedn. (zł)',`<input name="unitCost" inputmode="decimal" value="${esc(r2(m.unitCost)||'')}">`)}</div>
    ${fld('Ostrzegaj poniżej',`<input name="min" inputmode="decimal" value="${esc(m.min||'')}">`)}
    <div class="card" style="background:var(--bg)"><h3>Dokup</h3><div class="three">${fld('Ilość',`<input name="bq" inputmode="decimal">`)}${fld('Zapłaciłem zł',`<input name="bp" inputmode="decimal">`)}${fld('Data',`<input name="bd" type="date" value="${today()}">`)}</div><button class="btn s" data-a="restock">Dodaj do stanu</button></div>`}
   <div class="two">${fld('Dostawca',`<input name="supplier" value="${esc(m.supplier||'')}">`)}${fld('Kategoria',`<select name="cat">${opt(CATS.map(c=>[c[0],c[1]]),m.cat)}</select>`)}</div>
   ${fld('Uwagi',`<input name="note" value="${esc(m.note||'')}">`)}
-  ${hist.length?`<h3>Gdzie poszło</h3><table>${hist.map(({u,j})=>`<tr><td>${esc(j.title)}<div class="sm mu">${ftime(u.t)} · ${esc(uname(u.by))}</div></td><td class="n">${u.unit==='mm'?(u.whole?'cały':nf(u.amount)+' mm'):nf(u.amount)+' '+esc(u.unit)}</td><td class="n">${zl(u.cost)}</td></tr>`).join('')}</table>`:''}
+  ${hist.length?`<h3>Gdzie poszło</h3><table>${hist.map(({u,j})=>`<tr><td>${esc(j.title)}<div class="sm mu">${ftime(u.t)} · ${esc(uname(u.by))}</div></td><td class="n">${esc(uTxt(u))}</td><td class="n">${zl(u.cost)}</td></tr>`).join('')}</table>`:''}
   <div class="row" style="margin-top:12px"><button class="btn s d" data-a="delmat">Usuń</button>${isP&&m.used?'<button class="btn s" data-a="unused">Przywróć na stan</button>':''}<span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{
     o.dataset.mat=m.id;
     if(isP){const shp=()=>{const v=mv(o,'shape')?mv(o,'shape').value:'flat';o.querySelector('#shR').style.display=v==='flat'?'none':'';o.querySelector('#shF').style.display=v==='flat'?'':'none';o.querySelector('#dl').textContent=v==='square'?'Bok':'Fi'};if(mv(o,'shape'))mv(o,'shape').onchange=shp;shp()}
@@ -822,13 +835,14 @@ function dlgUse(target,list,after){
   modal(`<h2>Z magazynu</h2><input name="q" placeholder="Szukaj: 80CrV2, gaz, taśma…" autofocus style="margin-bottom:8px"><div id="ml" style="max-height:36vh;overflow:auto"></div><div id="amt"></div>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok" disabled>Dodaj</button></div>`,o=>{
     let sel=null;
-    const list_=()=>{const q=mv(o,'q').value.toLowerCase();const L=all.filter(m=>!q||(matLabel(m)+' '+catName(m.cat)).toLowerCase().includes(q)).sort((a,b)=>a.cat.localeCompare(b.cat)||matLabel(a).localeCompare(matLabel(b)));
+    const list_=()=>{const q=mv(o,'q').value.toLowerCase();const L=all.filter(m=>!q||(matLabel(m)+' '+catName(m.cat)).toLowerCase().includes(q)).sort((a,b)=>a.cat.localeCompare(b.cat)||(a.area!=null?0:1)-(b.area!=null?0:1)||matLabel(a).localeCompare(matLabel(b)));
       o.querySelector('#ml').innerHTML=L.map(m=>`<button class="item ${sel&&sel.id===m.id?'match':''}" data-m="${m.id}" style="padding:9px"><div class="sp"><div class="t sm">${esc(matLabel(m))}</div><div class="m">${esc(catName(m.cat))}</div></div><div class="r">${m.mode==='piece'?zl(m.price):nf(m.qty)+' '+esc(m.unit)}</div></button>`).join('')||'<div class="empty">Brak pasujących.</div>';
       o.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sel=M(b.dataset.m);list_();amt()})};
-    const cost=()=>{if(!sel)return 0;if(sel.mode==='piece'){const w=mv(o,'whole')?.checked;return w||!num(sel.L)?num(sel.price):num(sel.price)*Math.min(num(mv(o,'a')?.value),num(sel.L))/num(sel.L)}return num(mv(o,'a')?.value)*num(sel.unitCost)};
-    const upc=()=>{const c=o.querySelector('#cst');if(c){c.textContent=zl(cost());if(sel.mode==='piece'){const rest=num(sel.L)-num(mv(o,'a').value);o.querySelector('#rest').textContent=mv(o,'whole').checked?'kawałek zostanie oznaczony jako zużyty':rest>0?'zostanie kawałek '+nf(rest)+' mm':'zużyjesz cały'}}};
+    const w2=()=>mv(o,'w2')?num(mv(o,'w2').value):0;
+    const cost=()=>{if(!sel)return 0;return priceCost(sel,mv(o,'a')?.value,mv(o,'whole')?.checked,w2())};
+    const upc=()=>{const c=o.querySelector('#cst');if(c){c.textContent=zl(cost());if(sel.mode==='piece'){const t=areaOf(sel);const rest=num(sel.L)-num(mv(o,'a').value);o.querySelector('#rest').textContent=mv(o,'whole').checked?'kawałek zostanie oznaczony jako zużyty':w2()?'zostanie ok. '+Math.max(0,Math.round((t-num(mv(o,'a').value)*w2())/(num(sel.L)*num(sel.W))*100))+'% arkusza':rest>0?'zostanie kawałek '+nf(rest)+' mm':'zużyjesz cały'}}};
     const amt=()=>{const a=o.querySelector('#amt');o.querySelector('#ok').disabled=!sel;if(!sel){a.innerHTML='';return}
-      a.innerHTML=`<div class="card" style="margin-top:8px"><b>${esc(matLabel(sel))}</b>${sel.mode==='piece'?`<label class="row sm" style="margin:10px 0;gap:6px"><input type="checkbox" name="whole" style="width:20px;min-height:20px"> Cały kawałek</label>${fld('Odcinam (mm)',`<input name="a" inputmode="decimal" placeholder="z ${nf(sel.L)} mm">`)}<div class="sm mu" id="rest"></div>`
+      a.innerHTML=`<div class="card" style="margin-top:8px"><b>${esc(matLabel(sel))}</b>${sel.mode==='piece'?`<label class="row sm" style="margin:10px 0;gap:6px"><input type="checkbox" name="whole" style="width:20px;min-height:20px"> Cały kawałek</label>${!isRod(sel)&&num(sel.W)?`<div class="two">${fld('Długość wycinka (mm)',`<input name="a" inputmode="decimal" placeholder="z ${nf(sel.L)}">`)}${fld('Szerokość (mm)',`<input name="w2" inputmode="decimal" placeholder="${sel.cat==='kydex'||num(sel.W)>=150?'np. 120':'puste = cała'}">`)}</div><div class="hint">${sel.cat==='kydex'||num(sel.W)>=150?'Arkusz: wpisz wymiary kawałka, który wycinasz, np. 250 × 120.':'Odcinasz na całą szerokość? Wpisz tylko długość.'}</div>`:fld('Odcinam (mm)',`<input name="a" inputmode="decimal" placeholder="z ${nf(sel.L)} mm">`)}<div class="sm mu" id="rest"></div>`
       :`${fld('Ile poszło ('+esc(sel.unit)+')',`<input name="a" inputmode="decimal">`)}<div class="chips">${['0.1','0.25','0.5','1'].map(x=>`<button class="chip" data-q="${x}">${x.replace('.',',')}</button>`).join('')}</div>`}
       ${fld('Notatka (opcjonalnie)',`<input name="note">`)}<div>Koszt: <b id="cst">0 zł</b></div></div>`;
       a.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{mv(o,'a').value=b.dataset.q.replace('.',',');upc()});
@@ -836,8 +850,8 @@ function dlgUse(target,list,after){
     mv(o,'q').oninput=list_;list_();
     o.querySelector('#ok').onclick=()=>{if(!sel)return;const whole=sel.mode==='piece'&&mv(o,'whole').checked;const a=num(mv(o,'a').value);if(!whole&&!a)return toast('Wpisz ilość');
       if(sel.mode==='qty'&&a>num(sel.qty))toast('Uwaga: na stanie było tylko '+nf(sel.qty)+' '+sel.unit);
-      const u=useMat(target,list,sel.id,a,whole,mv(o,'note').value.trim());if(list==='parts')target.price=r2(num(target.price)+u.cost);
-      closeModal();act(`pobrał(a) z magazynu: ${u.label} (${u.unit==='mm'?(u.whole?'cały kawałek':nf(u.amount)+' mm'):nf(u.amount)+' '+u.unit}) → ${list==='parts'?'pakiet '+matLabel(target):target.title}`,list==='jobs'||list==='usage'?target.id:null);after&&after()}});
+      const u=useMat(target,list,sel.id,a,whole,mv(o,'note').value.trim(),w2());if(list==='parts')target.price=r2(num(target.price)+u.cost);
+      closeModal();act(`pobrał(a) z magazynu: ${u.label} (${uTxt(u)}) → ${list==='parts'?'pakiet '+matLabel(target):list==='shUse'?'pochwa · '+target.title:target.title}`,list==='usage'||list==='shUse'?target.id:null);after&&after()}});
 }
 function dlgPlan(j){const all=live('mats').filter(m=>!m.used);
   modal(`<h2>Materiał do wyceny</h2><input name="q" placeholder="Szukaj: NCV1, heban, gaz…" autofocus style="margin-bottom:8px"><div id="ml" style="max-height:34vh;overflow:auto"></div><div id="amt"></div>
@@ -845,10 +859,10 @@ function dlgPlan(j){const all=live('mats').filter(m=>!m.used);
   <div class="row" style="margin-top:10px"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok" disabled>Dodaj</button></div>`,o=>{
    let sel=null;const add=p=>{j.plan=j.plan||[];j.plan.push(Object.assign({id:uid()},p));touch(j);closeModal();V.keep=true;act(`dodał(a) do wyceny: ${p.label} ${zl(p.cost)} · ${j.title}`,j.id,null,{quiet:true});render()};
    const list=()=>{const q=mv(o,'q').value.toLowerCase();o.querySelector('#ml').innerHTML=all.filter(m=>!q||(matLabel(m)+' '+catName(m.cat)).toLowerCase().includes(q)).sort((a,b)=>a.cat.localeCompare(b.cat)||matLabel(a).localeCompare(matLabel(b))).map(m=>`<button class="item ${sel&&sel.id===m.id?'match':''}" data-m="${m.id}" style="padding:9px"><div class="sp"><div class="t sm">${esc(matLabel(m))}</div><div class="m">${esc(catName(m.cat))}</div></div><div class="r">${m.mode==='piece'?zl(m.price):zl(m.unitCost)+'/'+esc(m.unit)}</div></button>`).join('')||'<div class="empty">Brak.</div>';o.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{sel=M(b.dataset.m);list();amt()})};
-   const upc=()=>{const w=mv(o,'whole')?.checked;o.querySelector('#cst').textContent=zl(priceCost(sel,mv(o,'a').value,w))};
-   const amt=()=>{o.querySelector('#ok').disabled=!sel;o.querySelector('#amt').innerHTML=`<div class="card" style="margin-top:8px"><b>${esc(matLabel(sel))}</b>${sel.mode==='piece'?`<label class="row sm" style="margin:10px 0;gap:6px"><input type="checkbox" name="whole" style="width:20px;min-height:20px"> Cały kawałek</label>${fld('Potrzebuję (mm)',`<input name="a" inputmode="decimal">`)}`:fld('Ile ('+esc(sel.unit)+')',`<input name="a" inputmode="decimal">`)}<div>Koszt: <b id="cst">0 zł</b></div></div>`;o.querySelectorAll('#amt input').forEach(i=>{i.oninput=upc;i.onchange=upc});mv(o,'a').focus()};
+   const w2=()=>mv(o,'w2')?num(mv(o,'w2').value):0;const upc=()=>{const w=mv(o,'whole')?.checked;o.querySelector('#cst').textContent=zl(priceCost(sel,mv(o,'a').value,w,w2()))};
+   const amt=()=>{o.querySelector('#ok').disabled=!sel;o.querySelector('#amt').innerHTML=`<div class="card" style="margin-top:8px"><b>${esc(matLabel(sel))}</b>${sel.mode==='piece'?`<label class="row sm" style="margin:10px 0;gap:6px"><input type="checkbox" name="whole" style="width:20px;min-height:20px"> Cały kawałek</label>${!isRod(sel)&&num(sel.W)?`<div class="two">${fld('Długość (mm)',`<input name="a" inputmode="decimal">`)}${fld('Szerokość (mm)',`<input name="w2" inputmode="decimal" placeholder="puste = cała">`)}</div>`:fld('Potrzebuję (mm)',`<input name="a" inputmode="decimal">`)}`:fld('Ile ('+esc(sel.unit)+')',`<input name="a" inputmode="decimal">`)}<div>Koszt: <b id="cst">0 zł</b></div></div>`;o.querySelectorAll('#amt input').forEach(i=>{i.oninput=upc;i.onchange=upc});mv(o,'a').focus()};
    mv(o,'q').oninput=list;list();
-   o.querySelector('#ok').onclick=()=>{const w=sel.mode==='piece'&&mv(o,'whole').checked,a=num(mv(o,'a').value);if(!w&&!a)return toast('Wpisz ilość');add({matId:sel.id,label:matLabel(sel),amount:w?num(sel.L):a,unit:sel.mode==='piece'?'mm':sel.unit,whole:w,cost:r2(priceCost(sel,a,w))})};
+   o.querySelector('#ok').onclick=()=>{const w=sel.mode==='piece'&&mv(o,'whole').checked,a=num(mv(o,'a').value);if(!w&&!a)return toast('Wpisz ilość');const ww=w2();add(ww&&!w&&sel.mode==='piece'?{matId:sel.id,label:matLabel(sel),amount:a*ww,unit:'mm²',cutL:a,cutW:ww,cost:r2(priceCost(sel,a,false,ww))}:{matId:sel.id,label:matLabel(sel),amount:w?num(sel.L):a,unit:sel.mode==='piece'?'mm':sel.unit,whole:w,cost:r2(priceCost(sel,a,w))})};
    o.querySelector('#man').onclick=()=>{const n=mv(o,'mn').value.trim(),c=num(mv(o,'mc').value);if(!n||!c)return toast('Wpisz nazwę i koszt');add({matId:null,label:n,cost:r2(c)})}})}
 function dlgHours(j){const st=S.settings.stages||[];
   modal(`<h2>Czas pracy</h2><div class="two">${fld('Kto',`<select name="who">${opt(S.users.map(u=>[u.id,u.name]),ME)}</select>`)}${fld('Dzień',`<input type="date" name="date" value="${today()}">`)}</div>
@@ -871,9 +885,10 @@ function bizInfo(){const b=S.settings.biz||{};return b}
 function quoteNo(j,peek){if(j.quoteNo)return j.quoteNo;if(peek){const y=today().slice(0,4);return`W/${y}/${String(((S.settings.qseq||{})[y]||0)+1).padStart(3,'0')}`}const y=today().slice(0,4);S.settings.qseq=S.settings.qseq||{};const n=(S.settings.qseq[y]||0)+1;S.settings.qseq[y]=n;metaTouch();j.quoteNo=`W/${y}/${String(n).padStart(3,'0')}`;touch(j);return j.quoteNo}
 function quoteHTML(j,o){const t=T(j.type),cl=C(j.client),p=j.params||{},b=bizInfo();const rows=t.fields.filter(f=>p[f]);
   const valid=o.days?(()=>{const d=new Date();d.setDate(d.getDate()+o.days);return d.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})})():'';
-  const brk=o.split?(()=>{const cl2=p=>{const m=p.matId&&M(p.matId);if(!m)return p.label;const n=m.mode==='piece'?(m.grade||m.name):m.name.replace(/\s*\(.*?\)/g,'');return n+(p.unit==='mm'?(p.whole?'':' – '+nf(p.amount)+' mm'):p.amount?' – '+nf(p.amount)+' '+p.unit:'')};const vis=p=>{const m=p.matId&&M(p.matId);return!m||!['paliwo','scierne','chemia','spaw'].includes(m.cat)};const items=(j.plan||[]).length?j.plan.filter(vis).map(p=>[cl2(p),p.cost]):(j.usage||[]).length?j.usage.filter(vis).map(u=>[cl2(u),u.cost]):num((j.est||{}).mat)?[['Materiały',num(j.est.mat)]]:[];
+  const brk=o.split?(()=>{const cl2=p=>{const m=p.matId&&M(p.matId);if(!m)return p.label;const n=m.mode==='piece'?(m.grade||m.name):m.name.replace(/\s*\(.*?\)/g,'');return n+(p.whole?'':p.amount||p.cutL?' – '+uTxt(p):'')};const vis=p=>{const m=p.matId&&M(p.matId);return!m||!['paliwo','scierne','chemia','spaw'].includes(m.cat)};const items=(j.plan||[]).length?j.plan.filter(vis).map(p=>[cl2(p),p.cost]):(j.usage||[]).length?j.usage.filter(vis).map(u=>[cl2(u),u.cost]):num((j.est||{}).mat)?[['Materiały',num(j.est.mat)]]:[];
     if((j.plan||[]).length&&num((j.est||{}).mat))items.push(['Inne materiały',num(j.est.mat)]);
     const ext=(j.extras||[]).length?j.extras.filter(e=>num(e.cost)).map(e=>[e.name,num(e.cost)]):num((j.est||{}).ext)?[['Dodatki (pochwa, pudełko…)',num(j.est.ext)]]:[];
+    const shv=(j.shUse||[]).filter(vis);if(shv.length||num(j.shCost))items.push(['Pochwa'+(j.shKind?' ('+j.shKind+')':''),shv.reduce((a,u)=>a+num(u.cost),0)+num(j.shCost)]);
     const sm=items.reduce((a,x)=>a+num(x[1]),0)+ext.reduce((a,x)=>a+num(x[1]),0);return{items:items.concat(ext),labour:num(j.price)-sm,sm}})():null;
   const contact=[b.phone&&'tel. '+b.phone,b.email,b.social].filter(Boolean).map(esc).join(' · ');
   return`<div style="width:794px;min-height:1123px;background:#fff;color:#1d1915;font:15px/1.5 Georgia,'Times New Roman',serif;position:relative;display:flex;flex-direction:column">
@@ -979,7 +994,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'quote':dlgQuote(j);break;
   case'plan':dlgPlan(j);break;
   case'delplan':if(j){const p=j.plan.find(x=>x.id===id);j.plan=j.plan.filter(x=>x.id!==id);touch(j);V.keep=true;act(`usunął(ęła) z wyceny: ${p.label} · ${j.title}`,j.id,null,{quiet:true});render()}break;
-  case'plan2use':if(j)ask('Pobrać zaplanowane materiały z magazynu do tej pracy?',()=>{let n=0;j.plan.filter(p=>p.matId&&M(p.matId)&&!M(p.matId).used&&!M(p.matId).del).forEach(p=>{useMat(j,'usage',p.matId,p.amount,p.whole,'z wyceny');n++});V.keep=true;act(`pobrał(a) z magazynu ${n} pozycji z wyceny · ${j.title}`,j.id)});break;
+  case'plan2use':if(j)ask('Pobrać zaplanowane materiały z magazynu do tej pracy?',()=>{let n=0;j.plan.filter(p=>p.matId&&M(p.matId)&&!M(p.matId).used&&!M(p.matId).del).forEach(p=>{useMat(j,'usage',p.matId,p.unit==='mm²'?p.cutL:p.amount,p.whole,'z wyceny',p.unit==='mm²'?p.cutW:0);n++});V.keep=true;act(`pobrał(a) z magazynu ${n} pozycji z wyceny · ${j.title}`,j.id)});break;
   case'cert':if(j){if(!j.prodDate)j.prodDate=today();j.certNo=nextCert(j);touch(j);V.keep=true;act(`nadał(a) numer ${j.certNo} · ${j.title}`,j.id)}break;
   case'ewtab':V.f.ew=id;V.f.q2=id==='sp'?qOf(today()):today().slice(0,4)+'-Q1';render();break;
   case'legacy':importLegacy();break;
@@ -989,7 +1004,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'ewcopy':{const t=ewText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Skopiowane. Wklej do Arkuszy Google albo Excela.'),()=>toast('Nie udało się skopiować'))}break;
   case'ewprint':ewPrint();break;
   case'petty':if(j){const on=id==='1';if(!!j.petty!==on){j.petty=on;if(on&&!num(j.pettyAmt))j.pettyAmt=T(j.type).petty||0;touch(j);V.keep=true;act(`drobne materiały: ${on?'ryczałt '+zl(j.pettyAmt):'z magazynu'} · ${j.title}`,j.id)}}break;
-  case'use':if(id==='pack'&&mat)dlgUse(mat,'parts',()=>dlgMatView(M(mat.id)));else if(j)dlgUse(j,'usage',()=>{V.keep=true;render()});break;
+  case'use':if(id==='sheath'&&j){dlgUse(j,'shUse',()=>{V.keep=true;render()});break}if(id==='pack'&&mat)dlgUse(mat,'parts',()=>dlgMatView(M(mat.id)));else if(j)dlgUse(j,'usage',()=>{V.keep=true;render()});break;
+  case'unsh':if(j){const u=j.shUse.find(x=>x.id===id);ask('Cofnąć „'+u.label+'” do magazynu?',()=>{unuse(j,'shUse',id);V.keep=true;act(`cofnął(ęła) do magazynu: ${u.label} ← pochwa · ${j.title}`,j.id)})}break;
   case'unuse':if(j){const u=j.usage.find(x=>x.id===id);ask('Cofnąć „'+u.label+'” do magazynu?',()=>{unuse(j,'usage',id);V.keep=true;act(`cofnął(ęła) do magazynu: ${u.label} ← ${j.title}`,j.id)});}break;
   case'unpart':if(mat){const u=mat.parts.find(x=>x.id===id);unuse(mat,'parts',id);mat.price=r2(num(mat.price)-u.cost);act(`cofnął(ęła) składnik pakietu: ${u.label}`,null,null,{quiet:true});render();dlgMatView(mat)}break;
   case'addext':if(j){const add=n=>{j.extras.push({id:uid(),name:n,cost:0});touch(j);V.keep=true;act(`dodał(a) dodatek: ${n} → ${j.title}`,j.id);setTimeout(()=>{const i=document.querySelectorAll('[data-ex]');i.length&&i[i.length-1].focus()},30)};if(id)add(id);else askText('Nazwa dodatku',add)}break;
@@ -998,7 +1014,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'delh':if(j)ask('Usunąć ten wpis godzin?',()=>{const h=j.hours.find(x=>x.id===id);j.hours=j.hours.filter(x=>x.id!==id);touch(j);V.keep=true;act(`usunął(ęła) wpis ${nf(h.h)} h (${U(h.who)?.name}) → ${j.title}`,j.id)});break;
   case'pay':dlgPay(j,id);break;
   case'delpay':if(j)ask('Usunąć tę wpłatę?',()=>{const p=j.pays.find(x=>x.id===id);j.pays=j.pays.filter(x=>x.id!==id);touch(j);V.keep=true;act(`usunął(ęła) wpłatę ${zl(p.amt)} → ${j.title}`,j.id)});break;
-  case'deljob':if(j)ask('Usunąć „'+j.title+'”? Materiały wrócą do magazynu.',()=>{[...j.usage].forEach(u=>unuse(j,'usage',u.id));j.del=true;touch(j);act('usunął(ęła) pracę: '+j.title,j.id,null,{quiet:true});go('prace')});break;
+  case'deljob':if(j)ask('Usunąć „'+j.title+'”? Materiały wrócą do magazynu.',()=>{[...j.usage].forEach(u=>unuse(j,'usage',u.id));[...(j.shUse||[])].forEach(u=>unuse(j,'shUse',u.id));j.del=true;touch(j);act('usunął(ęła) pracę: '+j.title,j.id,null,{quiet:true});go('prace')});break;
   case'delclient':{const c=C(V.id);if(c)ask('Usunąć klienta '+c.name+'? Jego prace zostaną.',()=>{c.del=true;touch(c);act('usunął(ęła) klienta: '+c.name,null,null,{quiet:true});go('klienci')});}break;
   case'delmat':if(mat)ask('Usunąć '+matLabel(mat)+' z magazynu?',()=>{mat.del=true;touch(mat);closeModal();act('usunął(ęła) z magazynu: '+matLabel(mat))});break;
   case'unused':if(mat){mat.used=false;if(mat.restL)mat.L=mat.restL;touch(mat);closeModal();act('przywrócił(a) na stan: '+matLabel(mat))}break;
@@ -1036,11 +1052,11 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.a==='import'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const s=JSON.parse(x);if(s.partial){ask('Dopisać '+(s.jobs||[]).length+' pozycji z pliku do obecnych danych?',()=>{COLS.forEach(c=>(s[c]||[]).forEach(rec=>{if(!S[c].some(y=>y.id===rec.id))S[c].push(touch(rec))}));log('dopisał(a) dane z pliku: '+(s.label||''));save();render();toast('Dopisano')});return}if(!s.v)throw 0;ask('Zastąpić obecne dane kopią z pliku?',()=>{S=fix(s);S.started=true;log('wczytał(a) kopię danych');save();render();toast('Wczytano kopię')})}catch(err){toast('To nie jest plik kopii Kavern Ignis')}});return}
   if(d.need){V.f.need=V.f.need||{};V.f.need[d.need]=t.value;render();return}
   const j=(V.tab==='prace'||V.tab==='wyceny')&&V.id?J(V.id):null;
-  if(d.jf&&j){const k=d.jf;let v=t.type==='checkbox'?t.checked:t.value;if(k==='price'||k==='pettyAmt')v=r2(num(v));if(k==='price')j.priceBy=ME;const old=j[k];if(String(old??'')===String(v))return;j[k]=v;
+  if(d.jf&&j){const k=d.jf;let v=t.type==='checkbox'?t.checked:t.value;if(k==='price'||k==='pettyAmt'||k==='shCost')v=r2(num(v));if(k==='shKind'){j.params=j.params||{};if(T(j.type).fields.includes('Pochwa'))j.params.Pochwa=v}if(k==='price')j.priceBy=ME;const old=j[k];if(String(old??'')===String(v))return;j[k]=v;
     if(k==='kind'){j.status=v==='s'?'W produkcji':'Zapytanie';if(v==='s')j.client=j.client||''}
-    touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
+    touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',shKind:'pochwę',shCost:'inne koszty pochwy',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
     const show=k==='price'||k==='pettyAmt'?zl(v):k==='deadline'||k==='prodDate'||k==='saleDate'?fdate(v):k==='client'?(C(v)?.name||'—'):k==='type'?T(v).name:k==='seasonal'?(v?'tak':'nie'):k==='kind'?(v==='s'?'na stan':'zamówienie'):k==='settle'?({sale:'sprzedaż',barter:'wymiana',gift:'prezent'}[v]):(String(v).length<40?v:'');
-    V.keep=true;act(`zmienił(a) ${L[k]||k}${show!==''?': '+show:''} · ${j.title}`,j.id,null,{quiet:true});if(['price','type','kind','client','pettyAmt','settle'].includes(k))softRender();return}
+    V.keep=true;act(`zmienił(a) ${L[k]||k}${show!==''?': '+show:''} · ${j.title}`,j.id,null,{quiet:true});if(['price','type','kind','client','pettyAmt','settle','shKind','shCost'].includes(k))softRender();return}
   if(d.jp&&j){j.params=j.params||{};if((j.params[d.jp]||'')===t.value)return;j.params[d.jp]=t.value;touch(j);act(`zmienił(a) ${d.jp}: ${t.value} · ${j.title}`,j.id,null,{quiet:true});return}
   if(d.je!==undefined&&j){touch(j);save();return}
   if(d.ex&&j){const x=j.extras.find(y=>y.id===d.ex);x.cost=r2(num(t.value));touch(j);V.keep=true;act(`koszt dodatku ${x.name}: ${zl(x.cost)} · ${j.title}`,j.id,null,{quiet:true});softRender();return}
