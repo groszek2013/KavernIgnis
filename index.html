@@ -8,7 +8,7 @@
 <script>window.LIBBASE="lib/"</script><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cinzel@5/600.css">
 <style>
-:root{--bg:#0b0908;--bg2:#120f0d;--card:#1a1512;--card2:#231c18;--line:#30261f;--line2:#4a3a2e;--tx:#efe7dc;--mu:#a0917f;--em:#e2672b;--em2:#ff9a52;--emd:#8f3a12;--ok:#86c98a;--bad:#e8695f;--warn:#e8b54a;--steel:#b3c3d3;--r:16px;--disp:Cinzel,Georgia,"Times New Roman",serif}
+:root{color-scheme:dark;--bg:#0b0908;--bg2:#120f0d;--card:#1a1512;--card2:#231c18;--line:#30261f;--line2:#4a3a2e;--tx:#efe7dc;--mu:#a0917f;--em:#e2672b;--em2:#ff9a52;--emd:#8f3a12;--ok:#86c98a;--bad:#e8695f;--warn:#e8b54a;--steel:#b3c3d3;--r:16px;--disp:Cinzel,Georgia,"Times New Roman",serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
 body{padding-bottom:calc(84px + env(safe-area-inset-bottom));background:radial-gradient(90% 40% at 50% -8%,#3a170880 0,transparent 70%),radial-gradient(60% 30% at 100% 100%,#2a110640 0,transparent 70%),var(--bg);background-attachment:fixed;overflow-x:clip}
@@ -213,7 +213,7 @@ const EXTRAS=['Pudełko','Karta produktu','Certyfikat','Naklejka'];
 const STAGES=['Przygotowanie materiału','Cięcie','Kucie','Prostowanie','Obróbka mechaniczna','Szlifowanie','Wiercenie','Hartowanie i odpuszczanie','Wykańczanie','Rękojeść','Pochwa','Montaż','Spawanie','Kontrola i pakowanie'];
 const UCOL=['#e2672b','#a9bccf','#79c27d','#e3ad42','#c78bd6'];
 function defTypes(){return[
- {id:'noz',name:'Nóż',prefix:'KKI',fields:['Gatunek stali','Długość całkowita (cm)','Długość głowni (cm)','Grubość głowni (mm)','Szerokość głowni (mm)','Rodzaj szlifu','Twardość (HRC)','Rękojeść','Przekładki','Mocowanie rękojeści','Wykończenie','Pochwa','Masa (g)']},
+ {id:'noz',name:'Nóż',prefix:'KKI',fields:['Gatunek stali','Długość całkowita noża (mm)','Długość głowni / ostrza (mm)','Grubość głowni (mm)','Szerokość głowni (mm)','Rodzaj szlifu (opcjonalnie)','Twardość (HRC)','Materiał rękojeści','Przekładki (materiał lub brak)','Mocowanie rękojeści (piny, klej…)','Wykończenie głowni (satyna, trawienie…)','Wykończenie rękojeści (olej, polerka…)']},
  {id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']},
  {id:'kute',name:'Wyrób kuty / ozdoba',fields:['Materiał','Wymiary','Masa','Opis wykonania','Wykończenie']},
  {id:'wypos',name:'Wyposażenie / przedmiot użytkowy',fields:['Materiał','Wymiary','Przeznaczenie','Wykończenie']},
@@ -231,6 +231,8 @@ function load(){try{const s=JSON.parse(LS.get(KEY));if(s&&s.v)return fix(s)}catc
 function fix(s){const b=blank();
   if(!s.cats||!s.cats.length){s.cats=defCats();(s.mats||[]).forEach(m=>{const t=((m.grade||'')+' '+(m.name||'')).toLowerCase();if(m.cat==='metale'){if(/mosi/.test(t))m.cat='mosiadz';else if(/mied/.test(t))m.cat='miedz'}if(m.cat==='akcesoria'&&/pude|karta|opak/.test(t))m.cat='opakowania';if(/żywic|zywic|epoks/.test(t))m.cat='zywica';if(/skór|skor/.test(t)&&m.cat==='kydex')m.cat='skora'});s.metaUpd=Date.now()}
   if(s.cats.some(c=>!c.group)){const D=defCats();s.cats.forEach(c=>{const d=D.find(x=>x.id===c.id);c.group=d?d.group:c.name;if(c.id==='scierne'&&c.name==='Materiały ścierne')c.name='Pasy na szlifierkę'});D.forEach((d,i)=>{if(!s.cats.some(c=>c.id===d.id))s.cats.push(d)});(s.mats||[]).forEach(m=>{if(m.cat==='scierne'&&/papier|arkusz/i.test((m.name||'')+(m.grade||'')))m.cat='arkusze'});s.metaUpd=Date.now()}
+  {const t=(s.types||[]).find(x=>x.id==='noz');if(t&&t.fields.includes('Masa (g)')&&!t.fields.includes('Materiał rękojeści')){const MAP={'Długość całkowita (cm)':'Długość całkowita noża (mm)','Długość głowni (cm)':'Długość głowni / ostrza (mm)','Rodzaj szlifu':'Rodzaj szlifu (opcjonalnie)','Rękojeść':'Materiał rękojeści','Przekładki':'Przekładki (materiał lub brak)','Mocowanie rękojeści':'Mocowanie rękojeści (piny, klej…)','Wykończenie':'Wykończenie głowni (satyna, trawienie…)'};
+    t.fields=['Gatunek stali','Długość całkowita noża (mm)','Długość głowni / ostrza (mm)','Grubość głowni (mm)','Szerokość głowni (mm)','Rodzaj szlifu (opcjonalnie)','Twardość (HRC)','Materiał rękojeści','Przekładki (materiał lub brak)','Mocowanie rękojeści (piny, klej…)','Wykończenie głowni (satyna, trawienie…)','Wykończenie rękojeści (olej, polerka…)'];(s.jobs||[]).filter(j=>j.type==='noz').forEach(j=>{const p=j.params||{};Object.entries(MAP).forEach(([a,b2])=>{if(p[a]!==undefined){const v=p[a];delete p[a];if(/cm/.test(a)&&num(v)&&num(v)<60)p[b2]=String(num(v)*10);else p[b2]=v}});if(p['Masa (g)']){j.mass=j.mass||p['Masa (g)'];delete p['Masa (g)']}if(p['Pochwa']){j.shKind=j.shKind||(/kydex/i.test(p['Pochwa'])?'Kydex':/sk/i.test(p['Pochwa'])?'Skóra':'');delete p['Pochwa']}});s.metaUpd=Date.now()}}
   for(const k in b)if(s[k]===undefined)s[k]=b[k];if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
 function save(){LS.set(KEY,JSON.stringify(S));if(window.cloudPush)cloudPush()}
 const live=c=>S[c].filter(r=>!r.del);
@@ -299,7 +301,7 @@ function nextCert(j){const d=(j.prodDate||today());const base=`${prefixOf(j)}-${
 function autoEwid(j){if(READY.includes(j.status)){if(!j.prodDate)j.prodDate=today();if(!j.certNo)j.certNo=nextCert(j)}if(DONE.includes(j.status)&&!j.saleDate)j.saleDate=j.doneAt||today()}
 function qOf(d){return d?d.slice(0,4)+'-Q'+(Math.floor((+d.slice(5,7)-1)/3)+1):''}
 function qName(q){return['I','II','III','IV'][+q.slice(-1)-1]+' kwartał '+q.slice(0,4)}
-function shortDesc(j){const p=j.params||{};if(j.type==='noz'){const a=[p['Gatunek stali']&&'Stal: '+p['Gatunek stali'],p['Rękojeść']&&'Ręk.: '+p['Rękojeść']].filter(Boolean);if(a.length)return a.join(' · ')}
+function shortDesc(j){const p=j.params||{};if(j.type==='noz'){const a=[p['Gatunek stali']&&'Stal: '+p['Gatunek stali'],(p['Materiał rękojeści']||p['Rękojeść'])&&'Ręk.: '+(p['Materiał rękojeści']||p['Rękojeść'])].filter(Boolean);if(a.length)return a.join(' · ')}
   return T(j.type).fields.map(f=>p[f]).filter(Boolean).slice(0,2).join(' · ')}
 function salesRows(){const r=[];
   live('jobs').forEach(j=>{if(DONE.includes(j.status)&&j.saleDate&&num(j.price)&&!j.noEwid&&j.settle!=='gift')r.push({date:j.saleDate,no:j.certNo||'',desc:j.title+(j.settle==='barter'?' (wymiana'+(j.barterFor?' za: '+j.barterFor:'')+')':''),val:num(j.price),client:C(j.client)?.name||'',job:j.id})});
@@ -503,12 +505,13 @@ function vJob(j){
    </div>
    ${j.kind==='z'?fld('Rzecz klienta w warsztacie (np. jego nóż do pochwy, element do spawania)',`<input data-jf="custItem" value="${esc(j.custItem||'')}" placeholder="puste = nic nie zostawił">`)+(j.custItem?`<div class="hint" style="margin-top:-6px">${DONE.includes(j.status)?'<span class="ok">Oddane klientowi '+fdate(j.doneAt)+'</span>':'<span class="warn">Jest u Ciebie – oddasz przy odbiorze.</span>'}</div>`:''):''}
    <label class="row sm mu" style="margin-bottom:10px;gap:6px"><input type="checkbox" data-jf="seasonal" ${j.seasonal?'checked':''} style="width:20px;min-height:20px"> Wyrób sezonowy</label>
-   ${fld('Opis (co ma powstać, czego chce klient)',`<textarea data-jf="desc">${esc(j.desc||'')}</textarea>`)}
+   ${fld('Dodatkowe życzenia klienta (opcjonalnie)',`<textarea data-jf="desc">${esc(j.desc||'')}</textarea>`)}
    ${fld('Inspiracje, zdjęcia, linki',`<textarea data-jf="refs" placeholder="np. link do zdjęcia z Messengera, opis szkicu" style="min-height:50px">${esc(j.refs||'')}</textarea>`)}
    ${fld('Uwagi do wykonania',`<textarea data-jf="notes" style="min-height:50px">${esc(j.notes||'')}</textarea>`)}
   </div>
   <div class="card"><h3>Parametry · ${esc(t.name)}</h3><div class="two">${t.fields.map(f=>fld(esc(f),`<input data-jp="${esc(f)}" value="${esc((j.params||{})[f]||'')}">`)).join('')}</div>
-   <div class="hint">${j.type==='noz'?'Pochwę do tego noża (rodzaj, Kydex, nity) rozliczasz w zakładce <b>2. Realizacja → Pochwa</b>. Pochwę robioną osobno dodasz jako nowe zlecenie z rodzajem „Pochwa”. ':''}Pola dla każdego rodzaju zmienisz w Ustawieniach (zębatka).</div></div>
+   ${j.type==='noz'?fld('Pochwa w zestawie',`<select data-jf="shKind">${opt([['','bez pochwy'],['Kydex','tak – Kydex'],['Skóra','tak – skóra'],['Drewno','tak – drewno'],['Inna','tak – inna']],j.shKind||'')}</select>`):''}
+   <div class="hint">${j.type==='noz'?'Masę gotowego noża wpiszesz w Realizacji, po zrobieniu. ':''}Pola dla każdego rodzaju zmienisz w Ustawieniach (zębatka).</div></div>
 
   <div class="card"><h3>Wycena</h3>
    <div class="row" style="margin-bottom:6px"><b class="sp sm">Materiały z magazynu (ceny same się liczą)</b><button class="btn s" data-a="plan">+ Dodaj</button></div>
@@ -532,6 +535,7 @@ function vJob(j){
    ${j.shKind?`${(j.shUse||[]).length?`<table>${j.shUse.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${esc(uTxt(u))} · ${esc(uname(u.by))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unsh" data-id="${u.id}">×</button></td></tr>`).join('')}<tr class="tot"><td>Pochwa razem</td><td class="n">${zl(c.sh)}</td><td></td></tr></table>`:'<div class="hint">Dodaj Kydex, nity, śruby, skórę… z magazynu. Kydex z arkusza: wpisz wymiary wycinka.</div>'}
    <div class="row" style="margin-top:8px"><button class="btn s" data-a="use" data-id="sheath">+ Materiał na pochwę</button><span class="sp"></span><span class="sm mu">inne koszty</span><input inputmode="decimal" data-jf="shCost" value="${esc(j.shCost||'')}" placeholder="0" style="width:80px;text-align:right"> zł</div>`:''}
   </div>`:''}
+  ${j.type==='noz'?`<div class="card"><h3>Gotowy nóż</h3>${fld('Masa gotowego noża (g)',`<input inputmode="decimal" data-jf="mass" value="${esc(j.mass||'')}" placeholder="zważ po zrobieniu">`)}</div>`:''}
   <div class="card"><div class="row"><h3 class="sp">Dodatki</h3></div>
    ${(j.extras||[]).length?`<table>${j.extras.map(e=>`<tr><td>${esc(e.name)}</td><td class="n"><input inputmode="decimal" data-ex="${e.id}" value="${esc(e.cost||'')}" style="width:90px;min-height:34px;padding:5px 8px;text-align:right"> zł</td><td class="n"><button class="x" data-a="delext" data-id="${e.id}">×</button></td></tr>`).join('')}</table>`:''}
    <div class="chips" style="flex-wrap:wrap;margin-top:8px">${EXTRAS.map(x=>`<button class="chip" data-a="addext" data-id="${x}">+ ${x}</button>`).join('')}<button class="chip" data-a="addext" data-id="">+ Inny</button></div>
@@ -553,6 +557,7 @@ function vJob(j){
    <div class="row" style="margin-top:8px"><span class="sp">Wpłacono ${zl(c.paid)}</span><b class="${c.rest>0.009?'warn':'ok'}">${c.price?(c.rest>0.009?'zostało '+zl(c.rest):'rozliczone'):'ustal cenę'}</b></div></div>`:''}
 
   <div class="card sum"><h3>Rozliczenie</h3>
+   ${!c.price?`<div class="card" style="background:#2a1a0c;border-color:#7a5a1d;padding:12px;margin-bottom:10px"><b class="warn">Nie ma ceny.</b><div class="sm">Dlatego wychodzi na minusie – liczą się tylko koszty. Wpisz cenę dla klienta:</div><input inputmode="decimal" data-jf="price" placeholder="cena w zł" style="margin-top:8px"></div>`:''}
    <table>
     <tr><td>Cena</td><td class="n">${zl(c.price)}</td></tr>
     <tr><td>Materiały</td><td class="n">− ${zl(c.mat)}</td></tr>
@@ -565,15 +570,14 @@ function vJob(j){
    <div class="sm" style="margin-top:6px">${c.ownerH?`Twoje godziny: ${nf(c.ownerH)} h → <b class="em">${zl(c.rate)}/h</b> za Twoją pracę${tr?` (cel: ${zl(tr)}/h)`:''}`:'<span class="mu">Wpisz swoje godziny, a policzę, ile zarabiasz na godzinę przy tej pracy.</span>'}</div>
   </div>
 
-  <div class="card"><h3>Ewidencja</h3>
-   <div class="row" style="align-items:flex-end;flex-wrap:nowrap">${fld('Nr certyfikatu / dokumentu',`<input data-jf="certNo" value="${esc(j.certNo||'')}" placeholder="nadaje się sam przy „Gotowe”">`).replace('class="f"','class="f sp"')}<button class="btn s" data-a="cert" style="margin-bottom:10px">Nadaj</button></div>
+  ${NEXT[j.status]&&!['Zapytanie','Wycena'].includes(j.status)?`<button class="btn p full" data-a="next" data-id="${j.id}" style="margin-bottom:12px;min-height:52px;font-size:16px">${NEXT[j.status][1]==='Gotowe'?'Robota skończona – oznacz jako gotowe':NEXT[j.status][1]==='Wydane i rozliczone'?'Klient odebrał i zapłacił – rozlicz':NEXT[j.status][1]==='Zacznij'?'Zaczynam robotę':NEXT[j.status][1]}</button>`:''}
+  ${READY.includes(j.status)?`<details class="card"><summary style="cursor:pointer;font-weight:600">Ewidencja: numer certyfikatu, daty, forma rozliczenia</summary><div style="margin-top:12px">   <div class="row" style="align-items:flex-end;flex-wrap:nowrap">${fld('Nr certyfikatu / dokumentu',`<input data-jf="certNo" value="${esc(j.certNo||'')}" placeholder="nadaje się sam przy „Gotowe”">`).replace('class="f"','class="f sp"')}<button class="btn s" data-a="cert" style="margin-bottom:10px">Nadaj</button></div>
    <div class="two">${fld('Data produkcji',`<input type="date" data-jf="prodDate" value="${esc(j.prodDate||'')}">`)}${fld('Data sprzedaży',`<input type="date" data-jf="saleDate" value="${esc(j.saleDate||'')}">`)}</div>
    ${fld('Forma rozliczenia',`<select data-jf="settle">${opt([['sale','Sprzedaż za pieniądze'],['barter','Wymiana (barter)'],['gift','Prezent / na własny użytek']],j.settle||'sale')}</select>`)}
    ${j.settle==='barter'?fld('Za co wymieniony',`<input data-jf="barterFor" value="${esc(j.barterFor||'')}" placeholder="np. pień pod kowadło">`)+'<div class="hint">Jako cenę wpisz wartość wymiany, czyli ile mniej więcej kosztowałoby to, co dostałeś. Taka wymiana trafia do ewidencji sprzedaży.</div>':''}
    ${j.settle==='gift'?'<div class="hint">Prezent nie trafia do ewidencji sprzedaży, ale zostaje w rejestrze wyrobów z numerem.</div>':''}
    <div class="hint">Data sprzedaży trafia do ewidencji sprzedaży (Więcej → Ewidencja). Wpisuje się sama przy statusie „${j.kind==='s'?'Sprzedane':'Rozliczone'}”.</div>
-  </div>
-  <div class="card"><h3>Historia tej pracy</h3>${logList(jl)}</div>
+  </div></details>`:''}
   <div class="row" style="margin-bottom:20px"><button class="btn d s" data-a="deljob">Usuń pracę</button><span class="sp"></span><span class="sm mu">Dodał(a): ${esc(uname(j.created_by||j.by))}</span></div>`:''}`}
 
 // ---------- magazyn ----------
@@ -772,7 +776,7 @@ function mv(o,n){return o.querySelector(`[name="${n}"]`)}
 function dlgJob(clientId,quote,dl){
   modal(`<h2>${quote?'Nowa wycena':'Nowa praca'}</h2>
   ${fld('Rodzaj',`<select name="type">${opt(S.types.map(x=>[x.id,x.name]),'')}</select>`)}
-  ${fld('Nazwa',`<input name="title" autofocus placeholder="np. lunula kuta, nóż kuchenny, spawanie bramy">`)}
+  ${fld('Nazwa produktu (krótko, żeby rozpoznać na liście)',`<input name="title" autofocus placeholder="np. Nóż szefa kuchni 20 cm, Lunula, Spawanie bramy">`)}
   ${quote?'<input type="hidden" name="kind" value="z">':fld('Dla kogo',`<select name="kind">${opt([['z','Zamówienie klienta'],['s','Na stan / do sprzedaży']],'z')}</select>`)}
   <div id="cl">${fld('Klient',`<select name="client"><option value="">— nowy lub bez klienta —</option>${opt(live('clients').sort((a,b)=>a.name.localeCompare(b.name)).map(x=>[x.id,x.name]),clientId||'')}</select>`)}
   <div id="nc">${fld('Nowy klient (imię, opcjonalnie)',`<input name="ncl">`)}${fld('Skąd',`<select name="src"><option value="">—</option>${opt(SOURCES,'')}</select>`)}</div></div>
@@ -782,8 +786,8 @@ function dlgJob(clientId,quote,dl){
     o.querySelector('#ok').onclick=()=>{const type=mv(o,'type').value,kind=mv(o,'kind').value;let client=kind==='z'?mv(o,'client').value:'';
       const title=mv(o,'title').value.trim()||T(type).name;
       if(kind==='z'&&!client&&mv(o,'ncl').value.trim()){const c=touch({id:uid(),name:mv(o,'ncl').value.trim(),source:mv(o,'src').value,created:Date.now()});S.clients.push(c);client=c.id;log('dodał(a) klienta: '+c.name)}
-      const j=touch({id:uid(),title,type,kind,client,deadline:dl||'',status:kind==='z'?'Zapytanie':'W produkcji',petty:!!T(type).pettyOn,pettyAmt:T(type).petty||0,params:{},usage:[],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:ME});
-      S.jobs.push(j);closeModal();act((quote?'dodał(a) zapytanie do wyceny: ':'dodał(a) pracę: ')+title,j.id);go('prace',j.id,quote?'w':null)}});
+      const j=touch({id:uid(),title,type,kind,client,deadline:dl||'',status:kind==='z'?(quote?'Zapytanie':'Uzgodnione'):'W produkcji',petty:!!T(type).pettyOn,pettyAmt:T(type).petty||0,params:{},usage:[],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:ME});
+      S.jobs.push(j);closeModal();act((quote?'dodał(a) zapytanie do wyceny: ':'dodał(a) pracę: ')+title,j.id);go('prace',j.id,'w');toast(quote?'Zapytanie dodane – jest w „Wyceny”':'Zlecenie dodane – jest w „W toku”')}});
 }
 function dlgClient(forJob){modal(`<h2>Nowy klient</h2>${fld('Imię i nazwisko / nazwa',`<input name="name" autofocus>`)}<div class="two">${fld('Telefon',`<input name="phone" type="tel">`)}${fld('Skąd przyszedł',`<select name="source"><option value="">—</option>${opt(SOURCES,'')}</select>`)}</div>${fld('Inny kontakt',`<input name="contact" placeholder="Messenger, Instagram, e-mail…">`)}
  <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{o.querySelector('#ok').onclick=()=>{const n=mv(o,'name').value.trim();if(!n)return toast('Wpisz imię lub nazwę');
@@ -908,12 +912,14 @@ function dlgPlan(j){const all=live('mats').filter(m=>!m.used);
    o.querySelector('#man').onclick=()=>{const n=mv(o,'mn').value.trim(),c=num(mv(o,'mc').value);if(!n||!c)return toast('Wpisz nazwę i koszt');add({matId:null,label:n,cost:r2(c)})}})}
 function dlgHours(j){const st=S.settings.stages||[];
   modal(`<h2>Czas pracy</h2><div class="two">${fld('Kto',`<select name="who">${opt(S.users.map(u=>[u.id,u.name]),ME)}</select>`)}${fld('Dzień',`<input type="date" name="date" value="${today()}">`)}</div>
-  ${fld('Ile godzin',`<input name="h" inputmode="decimal" autofocus placeholder="np. 2,5">`)}<div class="chips">${['0.5','1','2','3','4','6','8'].map(x=>`<button class="chip" data-q="${x}">${x.replace('.',',')} h</button>`).join('')}</div>
-  ${fld('Etap (opcjonalnie)',`<select name="stage"><option value="">—</option>${opt(st,'')}</select>`)}${fld('Notatka',`<input name="note">`)}
+  <div class="sm mu" style="margin-bottom:6px">Co robiłeś? Zaznacz wszystko naraz</div><div class="chips" style="flex-wrap:wrap" id="stg">${st.map(x=>`<button class="chip" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  ${fld('Ile godzin razem',`<input name="h" inputmode="decimal" placeholder="np. 8">`)}<div class="chips">${['0.5','1','2','3','4','6','8'].map(x=>`<button class="chip" data-q="${x}">${x.replace('.',',')} h</button>`).join('')}</div>
+  ${fld('Notatka (opcjonalnie)',`<input name="note">`)}
   <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{
+  o.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
   o.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>mv(o,'h').value=b.dataset.q.replace('.',','));
-  o.querySelector('#ok').onclick=()=>{const h=num(mv(o,'h').value);if(!h)return toast('Wpisz godziny');const e={id:uid(),who:mv(o,'who').value,date:mv(o,'date').value,h,stage:mv(o,'stage').value,note:mv(o,'note').value.trim(),by:ME,t:Date.now()};
-   j.hours.push(e);touch(j);closeModal();act(`wpisał(a) ${nf(h)} h${e.who!==ME?' dla: '+U(e.who).name:''}${e.stage?' ('+e.stage+')':''} → ${j.title}`,j.id)}})}
+  o.querySelector('#ok').onclick=()=>{const h=num(mv(o,'h').value);if(!h)return toast('Wpisz godziny');const stages=[...o.querySelectorAll('[data-st].on')].map(b=>b.dataset.st).join(', ');const e={id:uid(),who:mv(o,'who').value,date:mv(o,'date').value,h,stage:stages,note:mv(o,'note').value.trim(),by:ME,t:Date.now()};
+   j.hours.push(e);touch(j);closeModal();act(`wpisał(a) ${nf(h)} h${e.who!==ME?' dla: '+U(e.who).name:''}${stages?' ('+stages+')':''} → ${j.title}`,j.id)}})}
 function dlgPay(j,label){const c=calc(j);modal(`<h2>${esc(label)}</h2>${fld('Kwota (zł)',`<input name="amt" inputmode="decimal" autofocus value="${label!=='Zaliczka'&&c.rest>0?r2(c.rest):''}">`)}<div class="two">${fld('Data',`<input type="date" name="date" value="${today()}">`)}${fld('Forma',`<select name="how">${opt(['Gotówka','Przelew','BLIK','Inne'],'Gotówka')}</select>`)}</div>
  <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{o.querySelector('#ok').onclick=()=>{const a=num(mv(o,'amt').value);if(!a)return toast('Wpisz kwotę');
   j.pays.push({id:uid(),label,amt:a,date:mv(o,'date').value,how:mv(o,'how').value,by:ME,t:Date.now()});touch(j);closeModal();
@@ -925,7 +931,7 @@ function quoteText(j,dep){const t=T(j.type),cl=C(j.client),p=j.params||{};
   return`Dzień dobry${cl?' '+cl.name.split(' ')[0]:''}!\n\nWycena: ${j.title}\n${j.desc?j.desc+'\n':''}${lines.length?'\n'+lines.join('\n')+'\n':''}\nCena: ${zl(j.price)}${dep?'\nZaliczka: '+zl(dep):''}${j.deadline?'\nPrzewidywany termin: '+fdate(j.deadline):''}\n\nPozdrawiam,\nKavern Ignis – Kuźnia`}
 function bizInfo(){const b=S.settings.biz||{};return b}
 function quoteNo(j,peek){if(j.quoteNo)return j.quoteNo;if(peek){const y=today().slice(0,4);return`W/${y}/${String(((S.settings.qseq||{})[y]||0)+1).padStart(3,'0')}`}const y=today().slice(0,4);S.settings.qseq=S.settings.qseq||{};const n=(S.settings.qseq[y]||0)+1;S.settings.qseq[y]=n;metaTouch();j.quoteNo=`W/${y}/${String(n).padStart(3,'0')}`;touch(j);return j.quoteNo}
-function quoteHTML(j,o){const t=T(j.type),cl=C(j.client),p=j.params||{},b=bizInfo();const rows=t.fields.filter(f=>p[f]);
+function quoteHTML(j,o){const t=T(j.type),cl=C(j.client),p=Object.assign({},j.params||{}),b=bizInfo();const flds=t.fields.slice();if(j.type==='noz'){flds.push('Pochwa');p['Pochwa']=j.shKind||'bez pochwy';if(j.mass){flds.push('Masa (g)');p['Masa (g)']=j.mass}}const rows=flds.filter(f=>p[f]);
   const valid=o.days?(()=>{const d=new Date();d.setDate(d.getDate()+o.days);return d.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})})():'';
   const brk=o.split?(()=>{const cl2=p=>{const m=p.matId&&M(p.matId);if(!m)return p.label;const n=m.mode==='piece'?(m.grade||m.name):m.name.replace(/\s*\(.*?\)/g,'');return n+(p.whole?'':p.amount||p.cutL?' – '+uTxt(p):'')};const vis=p=>{const m=p.matId&&M(p.matId);return!m||!isWs(m.cat)};const items=(j.plan||[]).length?j.plan.filter(vis).map(p=>[cl2(p),p.cost]):(j.usage||[]).length?j.usage.filter(vis).map(u=>[cl2(u),u.cost]):num((j.est||{}).mat)?[['Materiały',num(j.est.mat)]]:[];
     if((j.plan||[]).length&&num((j.est||{}).mat))items.push(['Inne materiały',num(j.est.mat)]);
@@ -1087,6 +1093,7 @@ function askText(msg,fn){modal(`${fld(esc(msg),'<input name="t" autofocus>')}<di
 function whoDlg(){if(window.cloudUser&&cloudUser())return toast('Zalogowano jako '+(U(ME)?.name||'?'));
   modal(`<h2>Kto teraz korzysta?</h2><p class="sm mu">Wybór zapamiętuje się na tym urządzeniu. Każda zmiana zapisuje się w historii pod tym imieniem.</p>${S.users.map(u=>`<button class="item ${u.id===ME?'match':''}" data-u="${u.id}"><span class="dot" style="background:${ucol(u.id)}"></span><div class="sp t">${esc(u.name)}</div></button>`).join('')}`,o=>o.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{ME=b.dataset.u;LS.set('kavern-me',ME);closeModal();render()}))}
 
+document.addEventListener('click',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.type==='date'&&t.showPicker){try{t.showPicker()}catch(x){}}});
 document.addEventListener('input',e=>{const t=e.target,a=t.dataset.a;
   if(a==='q'||a==='mq'||a==='cq'){V.f[a]=t.value;const p=t.selectionStart;render();const n=document.querySelector(`[data-a="${a}"]`);n.focus();try{n.setSelectionRange(p,p)}catch(x){}}
   if(t.dataset.je!==undefined){const j=J(V.id);j.est=j.est||{};j.est[t.dataset.je]=t.value;$('#sug').textContent=zl(sugPrice(j))}
@@ -1101,7 +1108,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   const j=(V.tab==='prace'||V.tab==='wyceny')&&V.id?J(V.id):null;
   if(d.jf&&j){const k=d.jf;let v=t.type==='checkbox'?t.checked:t.value;if(k==='price'||k==='pettyAmt'||k==='shCost')v=r2(num(v));if(k==='shKind'){j.params=j.params||{};if(T(j.type).fields.includes('Pochwa'))j.params.Pochwa=v}if(k==='price')j.priceBy=ME;const old=j[k];if(String(old??'')===String(v))return;j[k]=v;
     if(k==='kind'){j.status=v==='s'?'W produkcji':'Zapytanie';if(v==='s')j.client=j.client||''}
-    touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',custItem:'rzecz klienta',shKind:'pochwę',shCost:'inne koszty pochwy',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
+    touch(j);const L={title:'nazwę',type:'rodzaj',kind:'przeznaczenie',client:'klienta',deadline:'termin',desc:'opis',refs:'inspiracje',notes:'uwagi',price:'cenę',seasonal:'sezonowość',certNo:'nr certyfikatu',mass:'masę noża',custItem:'rzecz klienta',shKind:'pochwę',shCost:'inne koszty pochwy',settle:'formę rozliczenia',barterFor:'wymianę',prodDate:'datę produkcji',saleDate:'datę sprzedaży',pettyAmt:'ryczałt drobnych materiałów'};
     const show=k==='price'||k==='pettyAmt'?zl(v):k==='deadline'||k==='prodDate'||k==='saleDate'?fdate(v):k==='client'?(C(v)?.name||'—'):k==='type'?T(v).name:k==='seasonal'?(v?'tak':'nie'):k==='kind'?(v==='s'?'na stan':'zamówienie'):k==='settle'?({sale:'sprzedaż',barter:'wymiana',gift:'prezent'}[v]):(String(v).length<40?v:'');
     V.keep=true;act(`zmienił(a) ${L[k]||k}${show!==''?': '+show:''} · ${j.title}`,j.id,null,{quiet:true});if(['price','type','kind','client','pettyAmt','settle','shKind','shCost'].includes(k))softRender();return}
   if(d.jp&&j){j.params=j.params||{};if((j.params[d.jp]||'')===t.value)return;j.params[d.jp]=t.value;touch(j);act(`zmienił(a) ${d.jp}: ${t.value} · ${j.title}`,j.id,null,{quiet:true});return}
@@ -1133,10 +1140,10 @@ function demo(){const s=blank();s.users[0].name='Ja';s.users[1].name='Pracownik'
   s.clients=[c1,c2,c3];
   const job=(o)=>D(Object.assign({id:uid(),params:{},usage:[],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:'u1'},o));
   const S0=S;S=s;
-  const j1=job({title:'Nóż użytkowy, dąb z czerwoną przekładką',type:'noz',kind:'s',status:'Sprzedane',price:450,doneAt:ago(4),params:{'Gatunek stali':'80CrV2','Twardość (HRC)':'58–60','Rękojeść':'dąb','Przekładki':'czerwona','Długość całkowita (cm)':'19,5','Długość głowni (cm)':'9','Grubość głowni (mm)':'4','Masa (g)':'137','Pochwa':'Kydex'}});
+  const j1=job({title:'Nóż użytkowy, dąb z czerwoną przekładką',type:'noz',kind:'s',status:'Sprzedane',price:450,doneAt:ago(4),mass:'137',shKind:'Kydex',params:{'Gatunek stali':'80CrV2','Twardość (HRC)':'58–60','Materiał rękojeści':'dąb','Przekładki (materiał lub brak)':'czerwona','Długość całkowita noża (mm)':'195','Długość głowni / ostrza (mm)':'90','Grubość głowni (mm)':'4'}});
   s.jobs.push(j1);useMat(j1,'usage',m.a.id,220,false);useMat(j1,'usage',m.oak.id,0,true);useMat(j1,'usage',m.g10.id,40);useMat(j1,'usage',m.gas.id,1.5);useMat(j1,'usage',m.t40.id,0.3);useMat(j1,'usage',m.t120.id,0.3);useMat(j1,'usage',m.pap.id,4);useMat(j1,'usage',m.rivet.id,2);useMat(j1,'usage',m.kyd.id,0.02);useMat(j1,'usage',m.box.id,1);
   j1.petty=true;j1.pettyAmt=6;j1.prodDate=ago(6);j1.saleDate=ago(4);j1.certNo='KKI-'+j1.prodDate.slice(0,4)+'-'+j1.prodDate.slice(5,7)+j1.prodDate.slice(8,10);j1.extras=[{id:uid(),name:'Pochwa',cost:0},{id:uid(),name:'Karta produktu',cost:2}];j1.hours=[{id:uid(),who:'u1',date:ago(9),h:3,stage:'Kucie'},{id:uid(),who:'u1',date:ago(8),h:2.5,stage:'Hartowanie i odpuszczanie'},{id:uid(),who:'u2',date:ago(7),h:2,stage:'Szlifowanie'},{id:uid(),who:'u1',date:ago(6),h:2,stage:'Rękojeść'},{id:uid(),who:'u2',date:ago(6),h:1,stage:'Pochwa'}];j1.pays=[{id:uid(),label:'Sprzedaż',amt:450,date:ago(4),how:'BLIK',by:'u1'}];
-  const j2=job({title:'Nóż kuchenny szef 20 cm',type:'noz',kind:'z',client:c1.id,status:'Wycena',deadline:ago(-21),desc:'Klient chce szefa ok. 20 cm głowni, rękojeść heban + mosiądz, bez pochwy, w pudełku.',params:{'Gatunek stali':'N690','Długość głowni (cm)':'20','Rękojeść':'heban','Przekładki':'mosiądz'},est:{mat:'',ext:'',h:'10',margin:''}});
+  const j2=job({title:'Nóż kuchenny szef 20 cm',type:'noz',kind:'z',client:c1.id,status:'Wycena',deadline:ago(-21),desc:'Klient chce szefa ok. 20 cm głowni, rękojeść heban + mosiądz, bez pochwy, w pudełku.',params:{'Gatunek stali':'N690','Długość głowni / ostrza (mm)':'200','Materiał rękojeści':'heban','Przekładki (materiał lub brak)':'mosiądz'},est:{mat:'',ext:'',h:'10',margin:''}});
   s.settings.qseq={[today().slice(0,4)]:1};j2.quoteBy='u2';j2.quoteAt=Date.now()-36e5*3;j2.quoteNo='W/2026/001';j2.priceBy='u2';j2.price=620;j2.plan=[[m.d,300,true],[m.eb,0,true],[m.br,40,false],[m.gas,2,false],[m.t40,0.4,false],[m.t120,0.4,false],[m.pap,5,false],[m.box,1,false]].map(([mm,a,w])=>({id:uid(),matId:mm.id,label:matLabel(mm),amount:w?num(mm.L):a,unit:mm.mode==='piece'?'mm':mm.unit,whole:w,cost:r2(priceCost(mm,a,w))}));
   const j3=job({title:'Lunule i sopelki – komplet 5 szt.',type:'kute',kind:'z',client:c2.id,status:'W realizacji',deadline:ago(-6),price:350,params:{'Materiał':'stal miękka','Wymiary':'ok. 6–8 cm','Wykończenie':'wosk'},desc:'Ozdoby inspirowane dawną symboliką, na rzemieniu.'});
   s.jobs.push(j3);useMat(j3,'usage',m.k10.id,450);useMat(j3,'usage',m.coal.id,6);j3.hours=[{id:uid(),who:'u1',date:ago(2),h:3,stage:'Kucie'},{id:uid(),who:'u2',date:ago(1),h:2,stage:'Wykańczanie'}];j3.pays=[{id:uid(),label:'Zaliczka',amt:100,date:ago(5),how:'Przelew',by:'u1'}];j3.by='u2';
@@ -1185,7 +1192,7 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
    closeModal();ref=firebase.firestore().collection('kuznie').doc('kavern');
    // pierwsze logowanie: wpisz adresy z konfiguracji do osób
    (window.KAVERN_USERS||[]).forEach((x,i)=>{if(S.users[i]&&!S.users[i].email){S.users[i].email=x.email;if(x.name)S.users[i].name=x.name}});
-   unsub=ref.onSnapshot(d=>{if(d.metadata&&d.metadata.hasPendingWrites)return;const before=JSON.stringify([COLS.map(k=>S[k]),S.users,S.types,S.log.length]);if(d.exists){const r=JSON.parse(d.data().json||'{}');S=merge(S,r)}S.started=true;who();LS.set(KEY,JSON.stringify(S));const changed=before!==JSON.stringify([COLS.map(k=>S[k]),S.users,S.types,S.log.length]);
+   unsub=ref.onSnapshot(d=>{if(d.metadata&&d.metadata.hasPendingWrites)return;const before=JSON.stringify([COLS.map(k=>S[k]),S.users,S.types,S.log.length]);if(d.exists){const r=JSON.parse(d.data().json||'{}');S=fix(merge(S,r))}S.started=true;who();LS.set(KEY,JSON.stringify(S));const changed=before!==JSON.stringify([COLS.map(k=>S[k]),S.users,S.types,S.log.length]);
      if(!ready){ready=true;push()}status='Zapisano w chmurze';if(changed)softRender()},
     e=>{status='Brak dostępu: '+(e.code||e.message);toast('Ten adres nie ma dostępu do danych kuźni');});
   });
