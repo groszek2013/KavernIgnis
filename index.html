@@ -355,7 +355,7 @@ function render(){
   $('#who').innerHTML=`<span class="dot" style="background:${ucol(u.id)}"></span><b>${esc(u.name)}</b>`;
   const m=$('#main');const y=window.scrollY;
   if(!S.started){m.innerHTML=vWelcome();return}
-  m.innerHTML=V.tab==='pulpit'?vPulpit():V.tab==='prace'?(V.id?vJob(J(V.id)):vOrders()):V.tab==='kal'?(V.id?vJob(J(V.id)):vCal()):V.tab==='fin'?vFinTab():V.tab==='wyceny'?(V.id?vJob(J(V.id)):vQuotes()):V.tab==='magazyn'?vMag():V.tab==='klienci'?(V.id?vClient(C(V.id)):vClients()):vMore();
+  m.innerHTML=V.tab==='pulpit'?vPulpit():V.tab==='prace'?(V.id?vJob(J(V.id)):vOrders()):V.tab==='kal'?(V.id?vJob(J(V.id)):vCal()):V.tab==='fin'?vFinTab():V.tab==='wyceny'?(V.id?vJob(J(V.id)):vQuotes()):V.tab==='magazyn'?(V.id?vJob(J(V.id)):V.f.mtab==='wyr'?vStock():vMag()):V.tab==='klienci'?(V.id?vClient(C(V.id)):vClients()):vMore();
   if(V.keep)window.scrollTo(0,y);V.keep=false;
   m.querySelectorAll('table.stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.l=h[i]||''))});
 }
@@ -466,8 +466,8 @@ function groupByDate(L){const g=[],add=(k,cls,j)=>{let x=g.find(y=>y.k===k);if(!
    if(d<0)add('Po terminie','bad',j);else if(d===0)add('Dziś','warn',j);else if(d===1)add('Jutro','',j);else add(new Date(j.deadline+'T12:00').toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}),'',j)});
   const nt=g.findIndex(x=>x.k==='Bez terminu');if(nt>=0)g.push(g.splice(nt,1)[0]);return g}
 function vOrders(){const seg=V.f.seg||'toku',fk=V.f.fk||'',q=(V.f.q||'').toLowerCase();
-  const act=jobsOf(isActive),late=act.filter(j=>j.deadline&&days(j.deadline)<0&&!['Zapytanie','Wycena'].includes(j.status)),tod=act.filter(j=>j.deadline&&days(j.deadline)===0);
-  const SEG={toku:j=>['Uzgodnione','W realizacji','W produkcji'].includes(j.status),wyc:j=>j.status==='Zapytanie'||j.status==='Wycena',got:j=>['Gotowe do odbioru','Na stanie','Zarezerwowane'].includes(j.status),zak:j=>DONE.includes(j.status)||DEAD.includes(j.status)};
+  const act=jobsOf(j=>isActive(j)&&j.kind==='z'),late=act.filter(j=>j.deadline&&days(j.deadline)<0&&!['Zapytanie','Wycena'].includes(j.status)),tod=act.filter(j=>j.deadline&&days(j.deadline)===0);
+  const SEG={toku:j=>j.kind==='z'&&['Uzgodnione','W realizacji'].includes(j.status),wyc:j=>j.kind==='z'&&(j.status==='Zapytanie'||j.status==='Wycena'),got:j=>j.kind==='z'&&j.status==='Gotowe do odbioru',zak:j=>j.kind==='z'&&(DONE.includes(j.status)||DEAD.includes(j.status))};
   const match=j=>(!fk||j.type===fk)&&(!q||(j.title+' '+(C(j.client)?.name||'')+' '+T(j.type).name+' '+(j.certNo||'')+' '+Object.values(j.params||{}).join(' ')).toLowerCase().includes(q));
   const L=jobsOf(j=>SEG[seg](j)&&match(j)),cnt=k=>jobsOf(SEG[k]).length;
   const body=seg==='zak'?L.sort((a,b)=>(b.doneAt||b.upd||'').toString().localeCompare((a.doneAt||a.upd||'').toString())).slice(0,80).map(oCard).join(''):groupByDate(L).map(g=>`<div class="gh ${g.cls}">${esc(g.k)}</div>${g.items.map(oCard).join('')}`).join('');
@@ -525,7 +525,7 @@ function vJob(j){
   const isQ=j.kind==='z'&&['Zapytanie','Wycena','Odrzucone'].includes(j.status);
   const jt=isQ?'w':(V.jt&&V.jt!=='w'?V.jt:V.jt==='w'?'d':(DONE.includes(j.status)?'s':'r'));
   const jtabs=[['r','Realizacja'],['d','Szczegóły'],['s','Rozliczenie']];
-  return`<button class="back" data-a="back">‹ ${V.tab==='kal'?'Kalendarz':'Zlecenia'}</button>
+  return`<button class="back" data-a="back">‹ ${V.tab==='kal'?'Kalendarz':V.tab==='magazyn'?'Gotowe wyroby':'Zlecenia'}</button>
   <div class="card">
    <input class="ttl" data-jf="title" value="${esc(j.title)}" placeholder="Nazwa">
    <div class="chips stch" style="flex-wrap:wrap;margin-bottom:0">${sts.map(s=>`<button class="chip ${j.status===s?'on':''}" data-a="status" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>
@@ -622,6 +622,17 @@ function vJob(j){
   <div class="row" style="margin-bottom:20px"><button class="btn d s" data-a="deljob">Usuń pracę</button><span class="sp"></span><span class="sm mu">Dodał(a): ${esc(uname(j.created_by||j.by))}</span></div>`:''}`}
 
 // ---------- magazyn ----------
+function magSwitch(){const nS=jobsOf(j=>j.kind==='s'&&!DONE.includes(j.status)).length;return`<div class="seg"><button class="${V.f.mtab!=='wyr'?'on':''}" data-a="mtab" data-id="mat">Materiały</button><button class="${V.f.mtab==='wyr'?'on':''}" data-a="mtab" data-id="wyr">Gotowe wyroby${nS?' · '+nS:''}</button></div>`}
+function sCard(j){const c=calc(j),n=NEXT[j.status];return`<div class="oc c${(ST_CLS[j.status]||'s0').slice(1)}"><div class="top"><span class="st" style="color:${STCOL[ST_CLS[j.status]||'']}">${esc(j.status)}</span><span class="tag">${esc(T(j.type).name)}</span>${j.seasonal?'<span class="tag" style="color:var(--warn)">sezonowy</span>':''}${j.certNo?`<span class="dl">${esc(j.certNo)}</span>`:''}</div><div class="tt">${esc(j.title||'(bez nazwy)')}</div>${shortDesc(j)?`<div class="ds">${esc(shortDesc(j))}</div>`:''}<div class="bot"><div class="pr">${c.price?zl(c.price):'<span class="mu" style="font:500 14px system-ui">bez ceny</span>'}</div>${n?`<button class="btn s p" data-a="next" data-id="${j.id}">${n[1]}</button>`:''}<button class="btn s" data-a="sjob" data-id="${j.id}">Otwórz</button></div></div>`}
+function vStock(){const q=(V.f.sq||'').toLowerCase(),match=j=>!q||(j.title+' '+T(j.type).name+' '+(j.certNo||'')+' '+Object.values(j.params||{}).join(' ')).toLowerCase().includes(q);
+  const ready=jobsOf(j=>j.kind==='s'&&['Na stanie','Zarezerwowane'].includes(j.status)&&match(j)),prod=jobsOf(j=>j.kind==='s'&&j.status==='W produkcji'&&match(j)),sold=jobsOf(j=>j.kind==='s'&&DONE.includes(j.status)&&match(j)).sort((a,b)=>(b.saleDate||'').localeCompare(a.saleDate||'')).slice(0,30);
+  const val=ready.reduce((a,j)=>a+num(j.price),0);
+  return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Magazyn</h2><span class="sm mu">na stanie: ${zl(val)}</span></div>${magSwitch()}
+  <button class="btn p full" data-a="newstock">+ Wyrób na stan</button>${HR}
+  <input placeholder="Szukaj: nazwa, numer, stal…" value="${esc(V.f.sq||'')}" data-a="sq" style="margin-bottom:6px">
+  <div class="gh">Gotowe na stanie · ${ready.length}</div>${regGroups(ready).map(g=>`<h3 style="margin-top:10px">${esc(g.name)}</h3>${g.items.map(sCard).join('')}`).join('')||'<div class="empty">Nic nie leży na stanie.</div>'}
+  <div class="gh">W produkcji · ${prod.length}</div>${prod.map(sCard).join('')||'<div class="empty">Nic się teraz nie robi na stan.</div>'}
+  ${sold.length?`<details style="margin-top:14px"><summary class="gh" style="cursor:pointer">Sprzedane · ${sold.length} (ostatnie)</summary>${sold.map(sCard).join('')}</details>`:''}`}
 function vMag(){
   const grp=V.f.grp||'Metale',cat=V.f.cat||'all',showUsed=V.f.used,q=(V.f.mq||'').toLowerCase();
   const need=V.f.need||{};
@@ -632,7 +643,7 @@ function vMag(){
   const groups={};L.forEach(m=>{const g=m.mode==='piece'?(m.grade||m.name||'—'):catName(m.cat);(groups[g]=groups[g]||[]).push(m)});
   const counts={},gcounts={};live('mats').filter(m=>!m.used).forEach(m=>{counts[m.cat]=(counts[m.cat]||0)+1;const g=catGroup(m.cat);gcounts[g]=(gcounts[g]||0)+1});const subs=grp==='all'?[]:catList().filter(c=>(c.group||c.name)===grp&&(!c.gen||counts[c.id]));
   const val=live('mats').filter(m=>!m.used).reduce((a,m)=>a+(m.mode==='piece'?num(m.price):num(m.qty)*num(m.unitCost)),0);
-  return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Magazyn</h2><span class="sm mu">wartość: ${zl(val)}</span></div>
+  return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Magazyn</h2><span class="sm mu">wartość: ${zl(val)}</span></div>${magSwitch()}
   <div class="qa" style="grid-template-columns:1.3fr 1fr 1fr;margin-bottom:0"><button class="btn p" data-a="newmat">+ Materiał</button><button class="btn" data-a="newpack">Pakiet</button><button class="btn" data-a="catset">Kategorie</button></div>
   ${HR}
   <div class="chips">${[['all','Wszystko']].concat(groupsList().map(g=>[g,g])).map(([k,n])=>`<button class="chip ${grp===k?'on':''}" data-a="fgrp" data-id="${esc(k)}">${esc(n)}${k==='all'?'':gcounts[k]?' · '+gcounts[k]:''}</button>`).join('')}</div>
@@ -675,7 +686,7 @@ function vLog(){const f=V.f.lu||'all';const L=S.log.filter(e=>f==='all'||e.by===
   <div class="card">${logList(L)}</div>`}
 function quarters(){const set=new Set([qOf(today())]);salesRows().forEach(x=>set.add(qOf(x.date)));return[...set].sort().reverse()}
 function vEwid(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today()),yr=q.slice(0,4),lim=num(S.settings.limitQ);
-  const tabs=`<div class="chips"><button class="chip ${tab==='sp'?'on':''}" data-a="ewtab" data-id="sp">Ewidencja sprzedaży</button><button class="chip ${tab==='rej'?'on':''}" data-a="ewtab" data-id="rej">Rejestr wyrobów</button></div>`;
+  const tabs=`<div class="seg">${[['sp','Do kontroli'],['rej','Na stanie'],['rej2','Sprzedane']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="ewtab" data-id="${k}">${n}</button>`).join('')}</div>${tab==='sp'?'<div class="hint">Ewidencja sprzedaży do pokazania przy kontroli, z limitem kwartalnym.</div>':''}`;
   const qsel=`<select data-a="q2" style="width:auto">${opt(quarters().map(x=>[x,qName(x)]),q)}</select>`;
   if(tab==='sp'){const rows=salesRows().filter(x=>qOf(x.date)===q);let acc=0;const sum=rows.reduce((a,x)=>a+x.val,0),pct=lim?sum/lim*100:0;
    return`<button class="back" data-a="more" data-id="">‹ Więcej</button><div class="row"><h2 class="sp">Ewidencja</h2>${qsel}</div>${tabs}
@@ -692,7 +703,7 @@ function vEwid(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today()),yr=q.slice(0,4),l
   return`<button class="back" data-a="more" data-id="">‹ Więcej</button><div class="row"><h2 class="sp">Ewidencja</h2><select data-a="q2" style="width:auto">${opt(years.map(y=>[y+'-Q1',String(y)]),yr+'-Q1')}</select></div>${tabs}
   ${S.jobs.some(j=>j.legacy)?'':`<div class="card sum"><b>Noże z Twojej dawnej tabeli (8 szt.)</b><div class="sm mu" style="margin:4px 0 10px">KKI-2026-0923 … KKI-2026-01202. Dodaj je jednym przyciskiem, a potem uzupełnij brakujące daty sprzedaży.</div><button class="btn p" data-a="legacy">Dodaj 8 noży do ewidencji</button></div>`}
   <div class="row" style="margin-bottom:10px"><button class="btn s" data-a="ewcopy">Kopiuj tabelę</button><button class="btn s" data-a="ewprint">Drukuj / PDF</button></div>
-  ${[['Na stanie i w produkcji',items.filter(j=>!DONE.includes(j.status))],['Sprzedane i wydane',items.filter(j=>DONE.includes(j.status))]].map(([hd,its])=>`<div class="gh" style="font-size:14px;margin-top:20px">${hd} · ${its.length}</div>`+regGroups(its).map(g=>`<h3 style="margin-top:12px">${esc(g.name)} · ${g.items.length}</h3>${g.items.map(j=>{const c=calc(j);const canSell=j.kind==='s'&&!DONE.includes(j.status);return(canSell?`<div style="background:var(--plate);border:1px solid #3a322b;border-radius:10px;margin-bottom:8px">`:'')+`<button class="item stc c${(ST_CLS[j.status]||'s0').slice(1)}" data-a="job" data-id="${j.id}" style="${DONE.includes(j.status)?'opacity:.62':''};align-items:flex-start"><div class="sp"><div class="sm em" style="font-weight:700;letter-spacing:.04em">${esc(j.certNo||'bez numeru')}</div><div class="t">${esc(j.title)}</div><div class="m">${esc(shortDesc(j))}</div><div class="m" style="margin-top:4px">Produkcja: ${fdate(j.prodDate)||'—'} · Sprzedaż: ${fdate(j.saleDate)||(j.status==='Zarezerwowane'?'zarezerwowany':DONE.includes(j.status)?'<span class="warn">uzupełnij datę</span>':'—')}</div></div><div class="r">${c.price?zl(c.price):'—'}<div class="mu" style="font-weight:400">mat. ${zl(c.mat+c.ext+c.petty)}</div></div></button>`.replace(canSell?'style="':'@@','style="border:0;margin:0;background:none;box-shadow:none;')+(canSell?`<div style="display:flex;justify-content:flex-end;padding:0 12px 10px;margin-top:-4px"><button class="btn s p" data-a="sell" data-id="${j.id}">Sprzedaj</button></div></div>`:'')}).join('')}`).join('')).join('')||'<div class="empty">Brak wyrobów w tym roku.</div>'}
+  ${[tab==='rej2'?['Sprzedane i wydane',items.filter(j=>DONE.includes(j.status))]:['Na stanie i w produkcji',items.filter(j=>!DONE.includes(j.status))]].map(([hd,its])=>`<div class="gh" style="font-size:14px;margin-top:20px">${hd} · ${its.length}</div>`+regGroups(its).map(g=>`<h3 style="margin-top:12px">${esc(g.name)} · ${g.items.length}</h3>${g.items.map(j=>{const c=calc(j);const canSell=j.kind==='s'&&!DONE.includes(j.status);return(canSell?`<div style="background:var(--plate);border:1px solid #3a322b;border-radius:10px;margin-bottom:8px">`:'')+`<button class="item stc c${(ST_CLS[j.status]||'s0').slice(1)}" data-a="job" data-id="${j.id}" style="${DONE.includes(j.status)?'opacity:.62':''};align-items:flex-start"><div class="sp"><div class="sm em" style="font-weight:700;letter-spacing:.04em">${esc(j.certNo||'bez numeru')}</div><div class="t">${esc(j.title)}</div><div class="m">${esc(shortDesc(j))}</div><div class="m" style="margin-top:4px">Produkcja: ${fdate(j.prodDate)||'—'} · Sprzedaż: ${fdate(j.saleDate)||(j.status==='Zarezerwowane'?'zarezerwowany':DONE.includes(j.status)?'<span class="warn">uzupełnij datę</span>':'—')}</div></div><div class="r">${c.price?zl(c.price):'—'}<div class="mu" style="font-weight:400">mat. ${zl(c.mat+c.ext+c.petty)}</div></div></button>`.replace(canSell?'style="':'@@','style="border:0;margin:0;background:none;box-shadow:none;')+(canSell?`<div style="display:flex;justify-content:flex-end;padding:0 12px 10px;margin-top:-4px"><button class="btn s p" data-a="sell" data-id="${j.id}">Sprzedaj</button></div></div>`:'')}).join('')}`).join('')).join('')||'<div class="empty">Brak wyrobów w tym roku.</div>'}
   <div class="hint" style="margin-top:10px">Osobno to, co masz na stanie, i to, co już sprzedane – w środku według rodzaju. Prefiks numeru (np. KKI dla noży) ustawisz w Ustawieniach → Rodzaje wyrobów.</div>`}
 const LEGACY=[
  ['KKI-2026-0923','NCV1','Orzech turecki',140,0,'2026-09-20','Sprzedane','2026-10-01','barter'],
@@ -710,8 +721,8 @@ function importLegacy(){let n=0;LEGACY.forEach((x,i)=>{const id='legacy-'+(i+1);
 function regGroups(items){const g=[];S.types.forEach(t=>{const it=items.filter(j=>j.type===t.id);if(it.length)g.push({name:t.name,items:it})});const rest=items.filter(j=>!S.types.some(t=>t.id===j.type));if(rest.length)g.push({name:'Inne',items:rest});return g}
 function ewData(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today());
   if(tab==='sp'){let acc=0;const sumQ=qSum(q);return{title:'Ewidencja sprzedaży – '+qName(q),total:'Razem w kwartale: '+zl(sumQ)+(num(S.settings.limitQ)?' · limit '+zl(S.settings.limitQ):''),head:['Lp.','Data sprzedaży','Nr dokumentu','Opis','Wartość','Narastająco'],rows:salesRows().filter(x=>qOf(x.date)===q).map((x,i)=>{acc+=x.val;return[i+1,fdate(x.date),x.no,x.desc,zl(x.val),zl(acc)]})}}
-  const yr=q.slice(0,4);const items=live('jobs').filter(j=>(j.kind==='s'||j.certNo||READY.includes(j.status))&&((j.prodDate||j.saleDate||'').slice(0,4)===yr)).sort((a,b)=>(a.prodDate||'').localeCompare(b.prodDate||''));
-  return{title:'Rejestr wyrobów '+yr,head:['Nr certyfikatu','Opis','Materiał','Cena','Data produkcji','Data sprzedaży'],groups:[].concat(...[['Na stanie',items.filter(j=>!DONE.includes(j.status))],['Sprzedane',items.filter(j=>DONE.includes(j.status))]].map(([hd,its])=>regGroups(its).map(g=>({name:hd+' – '+g.name,rows:g.items.map(j=>{const c=calc(j);return[j.certNo||'',j.title+(shortDesc(j)?' – '+shortDesc(j):''),zl(c.mat+c.ext+c.petty),c.price?zl(c.price):'',fdate(j.prodDate),fdate(j.saleDate)]})}))))}}
+  const yr=q.slice(0,4);const ttl=tab==='rej2'?'Sprzedane wyroby ':'Wyroby na stanie ';const items=live('jobs').filter(j=>(j.kind==='s'||j.certNo||READY.includes(j.status))&&((j.prodDate||j.saleDate||'').slice(0,4)===yr)).sort((a,b)=>(a.prodDate||'').localeCompare(b.prodDate||''));
+  return{title:ttl+yr,head:['Nr certyfikatu','Opis','Materiał','Cena','Data produkcji','Data sprzedaży'],groups:[].concat(...[tab==='rej2'?['Sprzedane',items.filter(j=>DONE.includes(j.status))]:['Na stanie',items.filter(j=>!DONE.includes(j.status))]].map(([hd,its])=>regGroups(its).map(g=>({name:hd+' – '+g.name,rows:g.items.map(j=>{const c=calc(j);return[j.certNo||'',j.title+(shortDesc(j)?' – '+shortDesc(j):''),zl(c.mat+c.ext+c.petty),c.price?zl(c.price):'',fdate(j.prodDate),fdate(j.saleDate)]})}))))}}
 function ewGroups(d){return d.groups||[{name:'',rows:d.rows}]}
 function ewText(){const d=ewData();const out=[d.title];ewGroups(d).forEach(g=>{if(g.name)out.push('',g.name);out.push(d.head.join('\t'));g.rows.forEach(r=>out.push(r.join('\t')))});if(d.total)out.push('',d.total);return out.join('\n')}
 function ewDocHTML(d){const th='padding:7px 8px;text-align:left;font:700 10.5px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#6d6156;border-bottom:2px solid #1d1915';
@@ -832,11 +843,11 @@ function modal(html,mount){closeModal();const o=document.createElement('div');o.
 function closeModal(){document.querySelectorAll('.ov').forEach(x=>x.remove())}
 function mv(o,n){return o.querySelector(`[name="${n}"]`)}
 
-function dlgJob(clientId,quote,dl){
-  modal(`<h2>${quote?'Nowa wycena':'Nowa praca'}</h2>
+function dlgJob(clientId,quote,dl,stock){
+  modal(`<h2>${quote?'Nowa wycena':stock?'Nowy wyrób na stan':'Nowe zlecenie'}</h2>
   ${fld('Rodzaj',`<select name="type">${opt(S.types.map(x=>[x.id,x.name]),'')}</select>`)}
   ${fld('Nazwa produktu (krótko, żeby rozpoznać na liście)',`<input name="title" autofocus placeholder="np. Nóż szefa kuchni 20 cm, Lunula, Spawanie bramy">`)}
-  ${quote?'<input type="hidden" name="kind" value="z">':fld('Dla kogo',`<select name="kind">${opt([['z','Zamówienie klienta'],['s','Na stan / do sprzedaży']],'z')}</select>`)}
+  ${quote||!stock?'<input type="hidden" name="kind" value="z">':'<input type="hidden" name="kind" value="s">'}
   <div id="cl">${fld('Klient',`<select name="client"><option value="">— nowy lub bez klienta —</option>${opt(live('clients').sort((a,b)=>a.name.localeCompare(b.name)).map(x=>[x.id,x.name]),clientId||'')}</select>`)}
   <div id="nc">${fld('Nowy klient (imię, opcjonalnie)',`<input name="ncl">`)}${fld('Skąd',`<select name="src"><option value="">—</option>${opt(SOURCES,'')}</select>`)}</div></div>
   <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Utwórz</button></div>`,o=>{
@@ -846,7 +857,7 @@ function dlgJob(clientId,quote,dl){
       const title=mv(o,'title').value.trim()||T(type).name;
       if(kind==='z'&&!client&&mv(o,'ncl').value.trim()){const c=touch({id:uid(),name:mv(o,'ncl').value.trim(),source:mv(o,'src').value,created:Date.now()});S.clients.push(c);client=c.id;log('dodał(a) klienta: '+c.name)}
       const j=touch({id:uid(),title,type,kind,client,deadline:dl||'',status:kind==='z'?(quote?'Zapytanie':'Uzgodnione'):'W produkcji',petty:!!T(type).pettyOn,pettyAmt:T(type).petty||0,params:{},usage:[],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:ME});
-      S.jobs.push(j);closeModal();act((quote?'dodał(a) zapytanie do wyceny: ':'dodał(a) pracę: ')+title,j.id);go('prace',j.id,'w');toast(quote?'Zapytanie dodane – jest w „Wyceny”':'Zlecenie dodane – jest w „W toku”')}});
+      S.jobs.push(j);closeModal();act((quote?'dodał(a) zapytanie do wyceny: ':'dodał(a) pracę: ')+title,j.id);if(kind==='s'){V.f.mtab='wyr';go('magazyn',j.id)}else go('prace',j.id,'w');toast(quote?'Zapytanie dodane – jest w „Wyceny”':kind==='s'?'Dodane – jest w Magazyn → Gotowe wyroby':'Zlecenie dodane – jest w „W toku”')}});
 }
 function dlgClient(forJob){modal(`<h2>Nowy klient</h2>${fld('Imię i nazwisko / nazwa',`<input name="name" autofocus>`)}<div class="two">${fld('Telefon',`<input name="phone" type="tel">`)}${fld('Skąd przyszedł',`<select name="source"><option value="">—</option>${opt(SOURCES,'')}</select>`)}</div>${fld('Inny kontakt',`<input name="contact" placeholder="Messenger, Instagram, e-mail…">`)}
  <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{o.querySelector('#ok').onclick=()=>{const n=mv(o,'name').value.trim();if(!n)return toast('Wpisz imię lub nazwę');
@@ -1076,7 +1087,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'newclient':dlgClient(id==='forjob');break;
   case'newmat':dlgMat();break;
   case'newpack':dlgPack();break;
-  case'job':closeModal();go('prace',id);break;
+  case'job':closeModal();{const jj=J(id);if(jj&&jj.kind==='s'){V.f.mtab='wyr';go('magazyn',id)}else go('prace',id)}break;
+  case'sjob':V.f.mtab='wyr';go('magazyn',id);break;
+  case'mtab':V.f.mtab=id;V.id=null;render();break;
+  case'newstock':dlgJob(null,false,'',true);break;
   case'qjob':closeModal();go('prace',id,'w');break;
   case'jt':V.jt=id;render();window.scrollTo(0,0);break;
   case'fq':V.f.fq=id;render();break;
@@ -1171,7 +1185,7 @@ function whoDlg(){if(window.cloudUser&&cloudUser())return toast('Zalogowano jako
 
 document.addEventListener('click',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.type==='date'&&t.showPicker){try{t.showPicker()}catch(x){}}});
 document.addEventListener('input',e=>{const t=e.target,a=t.dataset.a;
-  if(a==='q'||a==='mq'||a==='cq'){V.f[a]=t.value;const p=t.selectionStart;render();const n=document.querySelector(`[data-a="${a}"]`);n.focus();try{n.setSelectionRange(p,p)}catch(x){}}
+  if(a==='q'||a==='mq'||a==='cq'||a==='sq'){V.f[a]=t.value;const p=t.selectionStart;render();const n=document.querySelector(`[data-a="${a}"]`);n.focus();try{n.setSelectionRange(p,p)}catch(x){}}
   if(t.dataset.je!==undefined){const j=J(V.id);j.est=j.est||{};j.est[t.dataset.je]=t.value;$('#sug').textContent=zl(sugPrice(j))}
   if(t.dataset.sf==='income'||t.dataset.sf==='hours'){S.settings[t.dataset.sf]=t.value;const r=targetRate();$('#trate').textContent=r?zl(r)+'/h':'—'}
 });
