@@ -625,7 +625,7 @@ function vJob(j){
 
 // ---------- magazyn ----------
 function magSwitch(){const nS=jobsOf(j=>j.kind==='s'&&!DONE.includes(j.status)).length;return`<div class="seg"><button class="${V.f.mtab!=='wyr'?'on':''}" data-a="mtab" data-id="mat">Materiały</button><button class="${V.f.mtab==='wyr'?'on':''}" data-a="mtab" data-id="wyr">Gotowe wyroby${nS?' · '+nS:''}</button></div>`}
-function sCard(j){const c=calc(j),n=NEXT[j.status];return`<div class="oc c${(ST_CLS[j.status]||'s0').slice(1)}"><div class="top"><span class="st" style="color:${STCOL[ST_CLS[j.status]||'']}">${esc(j.status)}</span><span class="tag">${esc(T(j.type).name)}</span>${j.seasonal?'<span class="tag" style="color:var(--warn)">sezonowy</span>':''}${j.certNo?`<span class="dl">${esc(j.certNo)}</span>`:''}</div><div class="tt">${esc(j.title||'(bez nazwy)')}${qtyOf(j)>1?` <span class="em">× ${qtyOf(j)} szt.</span>`:''}</div>${shortDesc(j)?`<div class="ds">${esc(shortDesc(j))}</div>`:''}<div class="bot"><div class="pr">${num(j.price)?zl(j.price)+(qtyOf(j)>1?'<small style="color:var(--mu)">za szt.</small>':''):'<span class="mu" style="font:500 14px system-ui">bez ceny</span>'}</div>${n?`<button class="btn s p" data-a="next" data-id="${j.id}">${n[1]}</button>`:''}<button class="btn s" data-a="sjob" data-id="${j.id}">Otwórz</button><button class="btn s d" data-a="qdel" data-id="${j.id}">Usuń</button></div></div>`}
+function sCard(j){const c=calc(j),n=NEXT[j.status];return`<div class="oc c${(ST_CLS[j.status]||'s0').slice(1)}"><div class="top"><span class="st" style="color:${STCOL[ST_CLS[j.status]||'']}">${esc(j.status)}</span><span class="tag">${esc(T(j.type).name)}</span>${j.seasonal?'<span class="tag" style="color:var(--warn)">sezonowy</span>':''}${j.certNo?`<span class="dl">${esc(j.certNo)}</span>`:''}</div><div class="tt">${esc(j.title||'(bez nazwy)')}${qtyOf(j)>1?` <span class="em">× ${qtyOf(j)} szt.</span>`:''}</div>${shortDesc(j)?`<div class="ds">${esc(shortDesc(j))}</div>`:''}<div class="bot"><div class="pr">${num(j.price)?zl(j.price)+(qtyOf(j)>1?'<small style="color:var(--mu)">za szt.</small>':''):'<span class="mu" style="font:500 14px system-ui">bez ceny</span>'}</div>${n?`<button class="btn s p" data-a="next" data-id="${j.id}">${n[1]}</button>`:''}<button class="btn s" data-a="sedit" data-id="${j.id}">Edytuj</button><button class="btn s d" data-a="qdel" data-id="${j.id}">Usuń</button></div></div>`}
 function vStock(){const q=(V.f.sq||'').toLowerCase(),match=j=>!q||(j.title+' '+T(j.type).name+' '+(j.certNo||'')+' '+Object.values(j.params||{}).join(' ')).toLowerCase().includes(q);
   const ready=jobsOf(j=>j.kind==='s'&&['Na stanie','Zarezerwowane'].includes(j.status)&&match(j)),prod=jobsOf(j=>j.kind==='s'&&j.status==='W produkcji'&&match(j)),sold=jobsOf(j=>j.kind==='s'&&DONE.includes(j.status)&&match(j)).sort((a,b)=>(b.saleDate||'').localeCompare(a.saleDate||'')).slice(0,30);
   const val=ready.reduce((a,j)=>a+num(j.price)*qtyOf(j),0);
@@ -758,6 +758,13 @@ function dlgConvert(m,toId){const others=live('mats').filter(x=>x.mode==='qty'&&
     if(!t){t=touch({id:uid(),cat:mv(o,'nc').value,mode:'qty',name:mv(o,'nn').value.trim()||('Paski '+m.name),qty:0,unit:mv(o,'nu').value,unitCost:0,min:Math.max(1,Math.round(out/3)),supplier:m.supplier||'',src:m.id,created:Date.now()});S.mats.push(t)}else{if(!t.src)t.src=m.id;if(!t.supplier)t.supplier=m.supplier||''}
     const oldV=num(t.qty)*num(t.unitCost);t.qty=r2(num(t.qty)+out);t.unitCost=(Math.max(0,oldV)+cost)/t.qty;m.qty=r2(num(m.qty)-n);touch(t);touch(m);closeModal();
     act(`pociął(ęła): ${nf(n)} ${m.unit} ${m.name} → ${nf(out)} ${t.unit} ${t.name}`);toast(`${t.name}: +${nf(out)} ${t.unit}`)}})}
+function dlgStockEdit(j){if(!j)return;
+  modal(`<h2>Edytuj wyrób</h2>${fld('Nazwa',`<input name="t" value="${esc(j.title)}">`)}${fld('Rodzaj',`<select name="ty">${opt(S.types.map(x=>[x.id,x.name]),j.type)}</select>`)}
+  ${fld('Stan',`<select name="st">${opt(ST_S.filter(x=>x!=='Sprzedane'),j.status)}</select>`)}
+  <div class="two">${fld('Ile sztuk',`<input name="q" inputmode="numeric" value="${esc(qtyOf(j))}">`)}${fld('Cena za 1 szt. (zł)',`<input name="p" inputmode="decimal" value="${esc(j.price||'')}">`)}</div>
+  ${fld('Z czego zrobione',`<input name="m" value="${esc(j.madeOf||'')}">`)}${fld('Koszt materiałów za 1 szt. (szac.)',`<input name="mc" inputmode="decimal" value="${esc(j.matManual||'')}">`)}
+  <div class="row"><button class="btn" data-a="close">Anuluj</button><button class="btn s" data-a="sjob" data-id="${j.id}" style="margin-left:6px">Więcej szczegółów…</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{
+   o.querySelector('#ok').onclick=()=>{const g=n=>mv(o,n).value.trim();j.title=g('t')||j.title;j.type=g('ty');j.status=g('st');j.qty=Math.max(1,Math.round(num(g('q'))||1));j.price=r2(num(g('p')))||'';j.madeOf=g('m');j.matManual=r2(num(g('mc')))||'';if(j.status==='Na stanie')autoEwid(j);touch(j);closeModal();act('poprawił(a) wyrób: '+j.title,j.id);toast('Zapisane')}})}
 function dlgSell(j){if(!j)return;const cl=live('clients').sort((a,b)=>a.name.localeCompare(b.name));
   modal(`<h2>Sprzedaż</h2><div class="sm mu" style="margin:-8px 0 14px">${esc(j.certNo?j.certNo+' · ':'')}${esc(j.title)}</div>
   ${qtyOf(j)>1?fld(`Ile sztuk sprzedajesz (na stanie: ${qtyOf(j)})`,`<input name="sn" inputmode="numeric" value="1">`):''}
@@ -1097,7 +1104,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'newmat':dlgMat();break;
   case'newpack':dlgPack();break;
   case'job':closeModal();{const jj=J(id);if(jj&&jj.kind==='s'){V.f.mtab='wyr';go('magazyn',id)}else go('prace',id)}break;
-  case'sjob':V.f.mtab='wyr';go('magazyn',id);break;
+  case'sedit':dlgStockEdit(J(id));break;
+  case'sjob':closeModal();V.f.mtab='wyr';V.jt='d';go('magazyn',id);break;
   case'mtab':V.f.mtab=id;V.id=null;render();break;
   case'newstock':dlgJob(null,false,'',true);break;
   case'qjob':closeModal();go('prace',id,'w');break;
