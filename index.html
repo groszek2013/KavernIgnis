@@ -644,7 +644,7 @@ function vMag(){
   const counts={},gcounts={};live('mats').filter(m=>!m.used).forEach(m=>{counts[m.cat]=(counts[m.cat]||0)+1;const g=catGroup(m.cat);gcounts[g]=(gcounts[g]||0)+1});const subs=grp==='all'?[]:catList().filter(c=>(c.group||c.name)===grp&&(!c.gen||counts[c.id]));
   const val=live('mats').filter(m=>!m.used).reduce((a,m)=>a+(m.mode==='piece'?num(m.price):num(m.qty)*num(m.unitCost)),0);
   return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Magazyn</h2><span class="sm mu">wartość: ${zl(val)}</span></div>${magSwitch()}
-  <div class="qa" style="grid-template-columns:1.3fr 1fr 1fr;margin-bottom:0"><button class="btn p" data-a="newmat">+ Materiał</button><button class="btn" data-a="newpack">Pakiet</button><button class="btn" data-a="catset">Kategorie</button></div>
+  <div class="qa" style="grid-template-columns:2fr 1fr;margin-bottom:0"><button class="btn p" data-a="newmat">+ Materiał</button><button class="btn" data-a="newpack">Pakiet (damast)</button></div>
   ${HR}
   <div class="chips">${[['all','Wszystko']].concat(groupsList().map(g=>[g,g])).map(([k,n])=>`<button class="chip ${grp===k?'on':''}" data-a="fgrp" data-id="${esc(k)}">${esc(n)}${k==='all'?'':gcounts[k]?' · '+gcounts[k]:''}</button>`).join('')}</div>
   ${subs.length>1?`<div class="chips" style="margin-top:-4px">${[['all','Wszystko w: '+grp]].concat(subs.map(c=>[c.id,c.name])).map(([k,n])=>`<button class="chip sub ${cat===k?'on2':''}" data-a="fcat" data-id="${esc(k)}">${esc(n)}${counts[k]?' · '+counts[k]:''}</button>`).join('')}</div>`:''}
