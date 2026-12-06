@@ -205,6 +205,7 @@ const STAGES=['Przygotowanie materiału','Cięcie','Kucie','Prostowanie','Obrób
 const UCOL=['#e2672b','#a9bccf','#79c27d','#e3ad42','#c78bd6'];
 function defTypes(){return[
  {id:'noz',name:'Nóż',prefix:'KKI',fields:['Gatunek stali','Długość całkowita (cm)','Długość głowni (cm)','Grubość głowni (mm)','Szerokość głowni (mm)','Rodzaj szlifu','Twardość (HRC)','Rękojeść','Przekładki','Mocowanie rękojeści','Wykończenie','Pochwa','Masa (g)']},
+ {id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']},
  {id:'kute',name:'Wyrób kuty / ozdoba',fields:['Materiał','Wymiary','Masa','Opis wykonania','Wykończenie']},
  {id:'wypos',name:'Wyposażenie / przedmiot użytkowy',fields:['Materiał','Wymiary','Przeznaczenie','Wykończenie']},
  {id:'biz',name:'Biżuteria',fields:['Metal','Obwód (cm)','Szerokość (mm)','Grubość (mm)','Technika','Zdobienie']},
@@ -218,7 +219,7 @@ let S=load()||blank();
 let ME=LS.get('kavern-me')||'u1';
 let V={tab:'prace',id:null,f:{}};
 function load(){try{const s=JSON.parse(LS.get(KEY));if(s&&s.v)return fix(s)}catch(e){}return null}
-function fix(s){const b=blank();for(const k in b)if(s[k]===undefined)s[k]=b[k];if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
+function fix(s){const b=blank();for(const k in b)if(s[k]===undefined)s[k]=b[k];if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
 function save(){LS.set(KEY,JSON.stringify(S));if(window.cloudPush)cloudPush()}
 const live=c=>S[c].filter(r=>!r.del);
 const J=id=>S.jobs.find(x=>x.id===id),M=id=>S.mats.find(x=>x.id===id),C=id=>S.clients.find(x=>x.id===id);
@@ -483,7 +484,7 @@ function vJob(j){
    ${fld('Uwagi do wykonania',`<textarea data-jf="notes" style="min-height:50px">${esc(j.notes||'')}</textarea>`)}
   </div>
   <div class="card"><h3>Parametry · ${esc(t.name)}</h3><div class="two">${t.fields.map(f=>fld(esc(f),`<input data-jp="${esc(f)}" value="${esc((j.params||{})[f]||'')}">`)).join('')}</div>
-   <div class="hint">Pola dla każdego rodzaju zmienisz w Więcej → Ustawienia.</div></div>
+   <div class="hint">${j.type==='noz'?'Pochwę do tego noża (rodzaj, Kydex, nity) rozliczasz w zakładce <b>2. Realizacja → Pochwa</b>. Pochwę robioną osobno dodasz jako nowe zlecenie z rodzajem „Pochwa”. ':''}Pola dla każdego rodzaju zmienisz w Ustawieniach (zębatka).</div></div>
 
   <div class="card"><h3>Wycena</h3>
    <div class="row" style="margin-bottom:6px"><b class="sp sm">Materiały z magazynu (ceny same się liczą)</b><button class="btn s" data-a="plan">+ Dodaj</button></div>
