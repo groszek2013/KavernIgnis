@@ -192,8 +192,11 @@ const KEY='kavern-v1'+(DEMO?'-demo':'');
 
 // ---------- słowniki ----------
 const COLS=['clients','mats','jobs','buys','sales'];
-const CATS=[['stal','Stal','piece'],['drewno','Drewno i rękojeści','piece'],['metale','Mosiądz, miedź, inne metale','piece'],['kydex','Kydex i pochwy','piece'],['scierne','Materiały ścierne','qty'],['paliwo','Opał i gaz','qty'],['spaw','Materiały spawalnicze','qty'],['chemia','Chemia (borax, chlorek żelaza…)','qty'],['akcesoria','Akcesoria i montaż','qty'],['inne','Inne','qty']];
-const catName=c=>(CATS.find(x=>x[0]===c)||[0,'Inne'])[1];
+const DEF_CATS=[['stal','Stal','piece'],['drewno','Drewno','piece'],['zywica','Żywica epoksydowa','qty'],['mosiadz','Mosiądz','piece'],['miedz','Miedź','piece'],['metale','Inne metale','piece'],['kydex','Kydex','piece'],['skora','Skóra','piece'],['scierne','Materiały ścierne','qty',1],['paliwo','Opał i gaz','qty',1],['spaw','Materiały spawalnicze','qty',1],['chemia','Chemia','qty',1],['akcesoria','Piny, nity, śruby','qty'],['opakowania','Opakowania (pudełka, karty)','qty'],['inne','Inne','qty']];
+const defCats=()=>DEF_CATS.map(([id,name,mode,ws])=>({id,name,mode,ws:!!ws}));
+const cats=()=>(S.cats&&S.cats.length?S.cats:defCats()).map(c=>[c.id,c.name,c.mode]);
+const isWs=id=>!!((S.cats||defCats()).find(c=>c.id===id)||{}).ws;
+const catName=c=>(cats().find(x=>x[0]===c)||[0,'Inne'])[1];
 const UNITS=['szt','m','m²','kg','g','l','ml','arkusz','opak.'];
 const ST_Z=['Zapytanie','Wycena','Uzgodnione','W realizacji','Gotowe do odbioru','Rozliczone','Odrzucone'];
 const ST_S=['W produkcji','Na stanie','Zarezerwowane','Sprzedane'];
@@ -212,14 +215,16 @@ function defTypes(){return[
  {id:'spaw',name:'Usługa spawalnicza',fields:['Zakres prac','Materiał','Metoda (TIG…)']},
  {id:'obr',name:'Obróbka metali',fields:['Zakres prac','Materiał']},
  {id:'inne',name:'Inne',fields:['Opis']}]}
-function blank(){return{v:1,metaUpd:0,users:[{id:'u1',name:'Ja',email:'',rate:0},{id:'u2',name:'Pracownik',email:'',rate:0}],types:defTypes(),settings:{income:'',hours:'',stages:STAGES.slice(),limitQ:10813.5},clients:[],mats:[],jobs:[],buys:[],sales:[],log:[],started:false}}
+function blank(){return{v:1,metaUpd:0,cats:defCats(),users:[{id:'u1',name:'Ja',email:'',rate:0},{id:'u2',name:'Pracownik',email:'',rate:0}],types:defTypes(),settings:{income:'',hours:'',stages:STAGES.slice(),limitQ:10813.5},clients:[],mats:[],jobs:[],buys:[],sales:[],log:[],started:false}}
 
 // ---------- stan ----------
 let S=load()||blank();
 let ME=LS.get('kavern-me')||'u1';
 let V={tab:'prace',id:null,f:{}};
 function load(){try{const s=JSON.parse(LS.get(KEY));if(s&&s.v)return fix(s)}catch(e){}return null}
-function fix(s){const b=blank();for(const k in b)if(s[k]===undefined)s[k]=b[k];if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
+function fix(s){const b=blank();
+  if(!s.cats||!s.cats.length){s.cats=defCats();(s.mats||[]).forEach(m=>{const t=((m.grade||'')+' '+(m.name||'')).toLowerCase();if(m.cat==='metale'){if(/mosi/.test(t))m.cat='mosiadz';else if(/mied/.test(t))m.cat='miedz'}if(m.cat==='akcesoria'&&/pude|karta|opak/.test(t))m.cat='opakowania';if(/żywic|zywic|epoks/.test(t))m.cat='zywica';if(/skór|skor/.test(t)&&m.cat==='kydex')m.cat='skora'});s.metaUpd=Date.now()}
+  for(const k in b)if(s[k]===undefined)s[k]=b[k];if(!s.types.some(t=>t.id==='pochwa')){const i=s.types.findIndex(t=>t.id==='noz');s.types.splice(i+1,0,{id:'pochwa',name:'Pochwa',prefix:'KIP',fields:['Do noża (model / wymiary)','Materiał','Grubość (mm)','Kolor','Mocowanie (klips, pas, Tek-Lok)','Wymiary']});s.metaUpd=Date.now()}if(s.settings.limitQ===undefined)s.settings.limitQ=10813.5;return s}
 function save(){LS.set(KEY,JSON.stringify(S));if(window.cloudPush)cloudPush()}
 const live=c=>S[c].filter(r=>!r.del);
 const J=id=>S.jobs.find(x=>x.id===id),M=id=>S.mats.find(x=>x.id===id),C=id=>S.clients.find(x=>x.id===id);
@@ -312,7 +317,7 @@ const IC={
  klienci:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>',
  wiecej:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'};
 const MI={ew:'<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11M9 8h6"/>',log:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',fin:'<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',stat:'<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',osoby:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/>',rodzaje:'<path d="M14 4l6 6-3 3-6-6zM11 7l-8 8 3 3 8-8"/>',wycena:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h4"/>',stawka:'<circle cx="12" cy="12" r="8"/><path d="M9.5 9.5h4a1.5 1.5 0 010 3h-3a1.5 1.5 0 000 3h4M12 7.5v1.5M12 15.5V17"/>',etapy:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',dane:'<path d="M7 18a4 4 0 01-.5-8 6 6 0 0111.5 1.5A3.5 3.5 0 0117.5 18z"/>'};
-MI.ewid=MI.ew;
+MI.ewid=MI.ew;MI.kategorie='<path d="M3 8l9-4 9 4-9 4zM3 12l9 4 9-4M3 16l9 4 9-4"/>';
 const mico=k=>`<span class="mico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${MI[k]||MI.set}</svg></span>`;
 const TABS=[['prace','Zlecenia'],['kal','Kalendarz'],['magazyn','Magazyn'],['klienci','Klienci'],['fin','Finanse']];
 
@@ -572,8 +577,8 @@ function vMag(){
   const counts={};live('mats').filter(m=>!m.used).forEach(m=>counts[m.cat]=(counts[m.cat]||0)+1);
   const val=live('mats').filter(m=>!m.used).reduce((a,m)=>a+(m.mode==='piece'?num(m.price):num(m.qty)*num(m.unitCost)),0);
   return`<div class="row" style="margin-bottom:10px"><h2 class="sp" style="margin:0">Magazyn</h2><span class="sm mu">wartość: ${zl(val)}</span></div>
-  <div class="row" style="margin-bottom:10px"><button class="btn p" data-a="newmat">+ Dodaj materiał</button><button class="btn" data-a="newpack">Złóż pakiet (damast)</button></div>
-  <div class="chips">${[['all','Wszystko']].concat(CATS).map(([k,n])=>`<button class="chip ${cat===k?'on':''}" data-a="fcat" data-id="${k}">${n}${counts[k]?' · '+counts[k]:''}</button>`).join('')}</div>
+  <div class="row" style="margin-bottom:10px"><button class="btn p" data-a="newmat">+ Dodaj materiał</button><button class="btn" data-a="newpack">Złóż pakiet (damast)</button><button class="btn" data-a="catset">Kategorie</button></div>
+  <div class="chips">${[['all','Wszystko']].concat(cats()).map(([k,n])=>`<button class="chip ${cat===k?'on':''}" data-a="fcat" data-id="${k}">${n}${counts[k]?' · '+counts[k]:''}</button>`).join('')}</div>
   <input placeholder="Szukaj: gatunek, nazwa, dostawca…" value="${esc(V.f.mq||'')}" data-a="mq" style="margin-bottom:10px">
   ${cat==='stal'||cat==='all'||cat==='drewno'||cat==='metale'?`<div class="card"><h3>Szukam kawałka na…</h3><div class="three">${fld('min. długość mm',`<input inputmode="decimal" data-need="L" value="${esc(need.L||'')}">`)}${fld('min. szer. / fi mm',`<input inputmode="decimal" data-need="W" value="${esc(need.W||'')}">`)}${fld('min. grub. / fi mm',`<input inputmode="decimal" data-need="T" value="${esc(need.T||'')}">`)}</div>${anyNeed?`<div class="row"><span class="sp sm ok">Pasuje: ${L.length}</span><button class="btn s" data-a="clrneed">Wyczyść</button></div>`:''}</div>`:''}
   ${Object.keys(groups).sort().map(g=>`<h3 style="margin-top:14px">${esc(g)}</h3>${groups[g].sort((a,b)=>num(b.L)-num(a.L)).map(m=>`<button class="item ${anyNeed?'match':''}" data-a="mat" data-id="${m.id}"><div class="sp"><div class="t">${esc(m.mode==='piece'?(dims(m)||m.name):m.name)}${m.pack?' <span class="pill s2">pakiet</span>':''}${m.used?' <span class="pill">zużyty</span>':''}</div><div class="m">${m.mode==='piece'?esc(m.name&&m.name!==m.grade?m.name:''):''}${m.mode==='qty'?(num(m.unitCost)?zl(m.unitCost)+' / '+esc(m.unit):''):''}${m.supplier?' · '+esc(m.supplier):''}${m.note?' · '+esc(m.note):''}</div></div><div class="r">${m.mode==='piece'?zl(m.price):'<b class="'+(num(m.qty)<=num(m.min||0)?'warn':'')+'">'+nf(m.qty)+' '+esc(m.unit)+'</b>'}</div></button>`).join('')}`).join('')||'<div class="empty">Brak materiałów w tej kategorii.</div>'}
@@ -710,6 +715,10 @@ function vSet(){const tr=targetRate(),sub=V.f.set||'',back=`<button class="back"
    return`${back}<h2>Ja i pracownicy</h2><h3>Właściciel</h3>${card(o,0)}
    <h3 style="margin-top:18px">Pracownicy</h3>${emp.map(u=>card(u,1)).join('')||'<div class="empty">Brak pracowników.</div>'}<button class="btn" data-a="adduser">+ Dodaj pracownika</button>
    <div class="hint" style="margin-top:12px">Nowego pracownika dopisz też w regułach Firebase (Firestore → Reguły), inaczej nie zaloguje się do wspólnych danych.</div>`}
+  if(sub==='kategorie'){const cs=S.cats&&S.cats.length?S.cats:(S.cats=defCats());return`${back}<h2>Kategorie magazynu</h2><div class="hint" style="margin-bottom:12px">Zmień nazwę, usuń albo dodaj własną. „Kawałki” to stal, drewno, Kydex z wymiarami. „Ilość” to rzeczy liczone w kg, ml, sztukach. Materiał warsztatowy (gaz, papiery, chemia) wlicza się w koszt, ale klient nie widzi go na wycenie.</div>
+   ${cs.map(c=>{const n=live('mats').filter(m=>m.cat===c.id).length;return`<div class="card" style="padding:14px"><div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><input data-cf2="name" data-id="${c.id}" value="${esc(c.name)}" style="font-weight:700"><button class="x" data-a="delcat" data-id="${c.id}" title="Usuń">×</button></div>
+    <div class="row sm" style="flex-wrap:nowrap"><select data-cf2="mode" data-id="${c.id}" style="flex:1">${opt([['piece','kawałki (wymiary)'],['qty','na ilość']],c.mode)}</select><label class="row" style="gap:6px;flex:1"><input type="checkbox" data-cf2="ws" data-id="${c.id}" ${c.ws?'checked':''} style="width:20px;min-height:20px"> warsztatowy</label></div><div class="sm mu" style="margin-top:6px">${n} pozycji w magazynie</div></div>`}).join('')}
+   <button class="btn" data-a="addcat">+ Dodaj kategorię</button>`}
   if(sub==='rodzaje')return`${back}<h2>Rodzaje wyrobów</h2><div class="hint" style="margin-bottom:12px">Każdy rodzaj ma własne pola, które wypełniasz przy wycenie i pracy. Stuknij, żeby zmienić.</div>
    ${S.types.map(t=>`<button class="item" data-a="settype" data-id="${t.id}"><div class="sp"><div class="t">${esc(t.name)}</div><div class="m">${t.fields.length} pól · numer ${esc(t.prefix||'KI')}-…</div></div><span class="mu">›</span></button>`).join('')}
    <button class="btn" data-a="addtype">+ Nowy rodzaj</button>`;
@@ -735,7 +744,7 @@ function vSet(){const tr=targetRate(),sub=V.f.set||'',back=`<button class="back"
   if(sub==='dane')return`${back}<h2>Kopia i konto</h2>
   <div class="card"><h3>Dane</h3><div class="row"><button class="btn s" data-a="export">Pobierz kopię danych</button><label class="btn s">Wczytaj kopię<input type="file" accept=".json" data-a="import" hidden></label><button class="btn s d" data-a="cleardemo">Usuń przykłady</button></div>
   <div class="hint" style="margin-top:8px" id="cloudinfo">${window.cloudInfo?cloudInfo():'Dane są zapisane na tym urządzeniu. Wspólna chmura dla Ciebie i pracownika będzie po podłączeniu logowania.'}</div></div>`;
-  const it=[['osoby','Ja i pracownicy','imiona, Gmail do logowania, stawka pracownika'],['rodzaje','Rodzaje wyrobów','noże, wyroby kute, biżuteria… i ich pola'],['wycena','Dane na wycenie','telefon, Facebook, uwagi na PDF'],['stawka','Stawka godzinowa','ile chcesz zarabiać na godzinę'],['ewid','Ewidencja','limit kwartalny'],['etapy','Etapy pracy','kucie, hartowanie, szlifowanie…'],['dane','Kopia i konto','kopia danych, logowanie']];
+  const it=[['osoby','Ja i pracownicy','imiona, Gmail do logowania, stawka pracownika'],['rodzaje','Rodzaje wyrobów','noże, wyroby kute, biżuteria… i ich pola'],['kategorie','Kategorie magazynu','stal, drewno, Kydex, skóra… dodaj własne'],['wycena','Dane na wycenie','telefon, Facebook, uwagi na PDF'],['stawka','Stawka godzinowa','ile chcesz zarabiać na godzinę'],['ewid','Ewidencja','limit kwartalny'],['etapy','Etapy pracy','kucie, hartowanie, szlifowanie…'],['dane','Kopia i konto','kopia danych, logowanie']];
   return`<button class="back" data-a="more" data-id="">‹ Więcej</button><h2>Ustawienia</h2>${it.map(([k,n,d])=>`<button class="item" data-a="setsub" data-id="${k}">${mico(k)}<div class="sp"><div class="t">${n}</div><div class="m">${d}</div></div><span class="mu">›</span></button>`).join('')}`}
 
 // ---------- okna ----------
@@ -768,7 +777,7 @@ function unitSel(n,v){return`<select name="${n}">${opt([['mm','mm'],['cm','cm'],
 function toMM(v,u){return num(v)*(u==='m'?1000:u==='cm'?10:1)}
 function dlgMat(cat0){const cat=cat0||(V.f.cat&&V.f.cat!=='all'?V.f.cat:'stal');
   modal(`<h2>Dodaj materiał</h2>
-  ${fld('Kategoria',`<select name="cat">${opt(CATS.map(c=>[c[0],c[1]]),cat)}</select>`)}
+  ${fld('Kategoria',`<select name="cat">${opt(cats().map(c=>[c[0],c[1]]),cat)}</select>`)}
   ${fld('Jak go liczysz?',`<select name="mode">${opt([['piece','Konkretne kawałki z wymiarami (stal, drewno, pręt)'],['qty','Na ilość (kg, m, m², szt, butle, arkusze…)']],'')}</select>`)}
   <div id="pc">
    <div class="two">${fld('Materiał / gatunek',`<input name="grade" list="grades" placeholder="np. 80CrV2, stal miękka S235, mosiądz, dąb">`)}${fld('Opis (opcjonalnie)',`<input name="name" placeholder="np. klocek na rękojeść">`)}</div>
@@ -791,7 +800,7 @@ function dlgMat(cat0){const cat=cat0||(V.f.cat&&V.f.cat!=='all'?V.f.cat:'stal');
   <datalist id="grades">${[...new Set(['80CrV2','NCV1','50HF','N690','4H13','75Ni8','15N20','Stal miękka S235','C45','Dąb','Heban','G10','Mosiądz','Miedź'].concat(live('mats').map(m=>m.grade).filter(Boolean)))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
   <datalist id="sups">${[...new Set(live('mats').map(m=>m.supplier).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
   <div class="row"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Dodaj</button></div>`,o=>{
-    const def=()=>{const c=CATS.find(x=>x[0]===mv(o,'cat').value);mv(o,'mode').value=c[2];sw()};
+    const def=()=>{const c=cats().find(x=>x[0]===mv(o,'cat').value)||['','','qty'];mv(o,'mode').value=c[2];sw()};
     const sw=()=>{const p=mv(o,'mode').value==='piece';o.querySelector('#pc').style.display=p?'':'none';o.querySelector('#qt').style.display=p?'none':''};
     const shp=()=>{const v=mv(o,'shape').value;o.querySelector('#shR').style.display=v==='flat'?'none':'';o.querySelector('#shF').style.display=v==='flat'?'':'none';o.querySelector('#dl').textContent=v==='square'?'Bok':'Fi'};
     mv(o,'shape').onchange=shp;shp();
@@ -820,7 +829,7 @@ function dlgMatView(m){const isP=m.mode==='piece';
    <div class="three">${fld('Na stanie',`<input name="qty" inputmode="decimal" value="${esc(m.qty)}">`)}${fld('Jednostka',`<select name="unit">${opt(UNITS,m.unit)}</select>`)}${fld('Koszt za jedn. (zł)',`<input name="unitCost" inputmode="decimal" value="${esc(r2(m.unitCost)||'')}">`)}</div>
    ${fld('Ostrzegaj poniżej',`<input name="min" inputmode="decimal" value="${esc(m.min||'')}">`)}
    <div class="card" style="background:var(--bg)"><h3>Dokup</h3><div class="three">${fld('Ilość',`<input name="bq" inputmode="decimal">`)}${fld('Zapłaciłem zł',`<input name="bp" inputmode="decimal">`)}${fld('Data',`<input name="bd" type="date" value="${today()}">`)}</div><button class="btn s" data-a="restock">Dodaj do stanu</button></div>`}
-  <div class="two">${fld('Dostawca',`<input name="supplier" value="${esc(m.supplier||'')}">`)}${fld('Kategoria',`<select name="cat">${opt(CATS.map(c=>[c[0],c[1]]),m.cat)}</select>`)}</div>
+  <div class="two">${fld('Dostawca',`<input name="supplier" value="${esc(m.supplier||'')}">`)}${fld('Kategoria',`<select name="cat">${opt(cats().map(c=>[c[0],c[1]]),m.cat)}</select>`)}</div>
   ${fld('Uwagi',`<input name="note" value="${esc(m.note||'')}">`)}
   ${hist.length?`<h3>Gdzie poszło</h3><table>${hist.map(({u,j})=>`<tr><td>${esc(j.title)}<div class="sm mu">${ftime(u.t)} · ${esc(uname(u.by))}</div></td><td class="n">${esc(uTxt(u))}</td><td class="n">${zl(u.cost)}</td></tr>`).join('')}</table>`:''}
   <div class="row" style="margin-top:12px"><button class="btn s d" data-a="delmat">Usuń</button>${isP&&m.used?'<button class="btn s" data-a="unused">Przywróć na stan</button>':''}<span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{
@@ -897,7 +906,7 @@ function bizInfo(){const b=S.settings.biz||{};return b}
 function quoteNo(j,peek){if(j.quoteNo)return j.quoteNo;if(peek){const y=today().slice(0,4);return`W/${y}/${String(((S.settings.qseq||{})[y]||0)+1).padStart(3,'0')}`}const y=today().slice(0,4);S.settings.qseq=S.settings.qseq||{};const n=(S.settings.qseq[y]||0)+1;S.settings.qseq[y]=n;metaTouch();j.quoteNo=`W/${y}/${String(n).padStart(3,'0')}`;touch(j);return j.quoteNo}
 function quoteHTML(j,o){const t=T(j.type),cl=C(j.client),p=j.params||{},b=bizInfo();const rows=t.fields.filter(f=>p[f]);
   const valid=o.days?(()=>{const d=new Date();d.setDate(d.getDate()+o.days);return d.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})})():'';
-  const brk=o.split?(()=>{const cl2=p=>{const m=p.matId&&M(p.matId);if(!m)return p.label;const n=m.mode==='piece'?(m.grade||m.name):m.name.replace(/\s*\(.*?\)/g,'');return n+(p.whole?'':p.amount||p.cutL?' – '+uTxt(p):'')};const vis=p=>{const m=p.matId&&M(p.matId);return!m||!['paliwo','scierne','chemia','spaw'].includes(m.cat)};const items=(j.plan||[]).length?j.plan.filter(vis).map(p=>[cl2(p),p.cost]):(j.usage||[]).length?j.usage.filter(vis).map(u=>[cl2(u),u.cost]):num((j.est||{}).mat)?[['Materiały',num(j.est.mat)]]:[];
+  const brk=o.split?(()=>{const cl2=p=>{const m=p.matId&&M(p.matId);if(!m)return p.label;const n=m.mode==='piece'?(m.grade||m.name):m.name.replace(/\s*\(.*?\)/g,'');return n+(p.whole?'':p.amount||p.cutL?' – '+uTxt(p):'')};const vis=p=>{const m=p.matId&&M(p.matId);return!m||!isWs(m.cat)};const items=(j.plan||[]).length?j.plan.filter(vis).map(p=>[cl2(p),p.cost]):(j.usage||[]).length?j.usage.filter(vis).map(u=>[cl2(u),u.cost]):num((j.est||{}).mat)?[['Materiały',num(j.est.mat)]]:[];
     if((j.plan||[]).length&&num((j.est||{}).mat))items.push(['Inne materiały',num(j.est.mat)]);
     const ext=(j.extras||[]).length?j.extras.filter(e=>num(e.cost)).map(e=>[e.name,num(e.cost)]):num((j.est||{}).ext)?[['Dodatki (pochwa, pudełko…)',num(j.est.ext)]]:[];
     const shv=(j.shUse||[]).filter(vis);if(shv.length||num(j.shCost))items.push(['Pochwa'+(j.shKind?' ('+j.shKind+')':''),shv.reduce((a,u)=>a+num(u.cost),0)+num(j.shCost)]);
@@ -991,6 +1000,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'fprace':V.f.prace=id;render();break;
   case'goprace':V.f.prace=id;go('prace');break;
   case'gear':go('wiecej');break;
+  case'catset':V.f.set='kategorie';go('wiecej','set');break;
+  case'addcat':askText('Nazwa nowej kategorii (np. Skóra, Mikarta, G10)',n=>{S.cats=S.cats&&S.cats.length?S.cats:defCats();S.cats.splice(S.cats.length-1,0,{id:'c'+uid(),name:n,mode:'piece',ws:false});metaTouch();act('dodał(a) kategorię magazynu: '+n)});break;
+  case'delcat':{const c=S.cats.find(x=>x.id===id);const n=live('mats').filter(m=>m.cat===id).length;if(n){toast('Najpierw przenieś '+n+' pozycji z tej kategorii do innej');break}ask('Usunąć kategorię „'+c.name+'”?',()=>{S.cats=S.cats.filter(x=>x.id!==id);metaTouch();act('usunął(ęła) kategorię: '+c.name)})}break;
   case'install':doInstall();break;
   case'seg':V.f.seg=id;render();break;
   case'fk':V.f.fk=id;render();break;
@@ -1075,6 +1087,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.ex&&j){const x=j.extras.find(y=>y.id===d.ex);x.cost=r2(num(t.value));touch(j);V.keep=true;act(`koszt dodatku ${x.name}: ${zl(x.cost)} · ${j.title}`,j.id,null,{quiet:true});softRender();return}
   if(d.cf){const c=C(V.id);if(!c)return;if((c[d.cf]||'')===t.value)return;c[d.cf]=t.value;touch(c);act(`poprawił(a) dane klienta ${c.name}`,null,null,{quiet:true});return}
   if(d.uf){const u=U(d.id);u[d.uf]=d.uf==='rate'?num(t.value):t.value.trim();metaTouch();act(`zmienił(a) ustawienia osoby: ${u.name}`,null,null,{quiet:true});if(d.uf==='name')softRender();return}
+  if(d.cf2){const c=S.cats.find(x=>x.id===d.id);if(!c)return;if(d.cf2==='name')c.name=t.value.trim()||c.name;else if(d.cf2==='mode')c.mode=t.value;else c.ws=t.checked;metaTouch();act(`zmienił(a) kategorię: ${c.name}`,null,null,{quiet:true});return}
   if(d.tfi!==undefined){const ty=T(d.id);const v=t.value.trim();if(v)ty.fields[+d.tfi]=v;metaTouch();act(`zmienił(a) pola rodzaju ${ty.name}`,null,null,{quiet:true});return}
   if(d.tf){const ty=T(d.id);if(d.tf==='name')ty.name=t.value.trim()||ty.name;else if(d.tf==='prefix')ty.prefix=t.value.trim().toUpperCase();else if(d.tf==='petty')ty.petty=r2(num(t.value));else if(d.tf==='pettyOn')ty.pettyOn=t.value==='1';else ty.fields=t.value.split(',').map(x=>x.trim()).filter(Boolean);metaTouch();act(`zmienił(a) rodzaj wyrobu: ${ty.name}`,null,null,{quiet:true});return}
   if(d.bf){S.settings.biz=S.settings.biz||{};S.settings.biz[d.bf]=d.bf==='days'?Math.round(num(t.value)):t.value;metaTouch();save();return}
@@ -1133,7 +1146,7 @@ if('serviceWorker'in navigator&&location.protocol==='https:'&&window.top===windo
  function merge(a,b){const o=Object.assign({},a);
   for(const k of COLS){const m=new Map();(a[k]||[]).forEach(r=>m.set(r.id,r));(b[k]||[]).forEach(r=>{const x=m.get(r.id);if(!x||(r.upd||0)>(x.upd||0))m.set(r.id,r)});o[k]=[...m.values()]}
   const lm=new Map();[...(a.log||[]),...(b.log||[])].forEach(e=>lm.set(e.id,e));o.log=[...lm.values()].sort((x,y)=>x.t-y.t).slice(-3000);
-  if((b.metaUpd||0)>(a.metaUpd||0)){o.users=b.users;o.types=b.types;o.settings=b.settings;o.metaUpd=b.metaUpd}
+  if((b.metaUpd||0)>(a.metaUpd||0)){o.users=b.users;o.types=b.types;o.cats=b.cats||o.cats;o.settings=b.settings;o.metaUpd=b.metaUpd}
   o.started=true;return o}
  function who(){const e=(user.email||'').toLowerCase();const u=S.users.find(x=>(x.email||'').toLowerCase()===e);
   if(u){ME=u.id;LS.set('kavern-me',ME)}else{toast('Adres '+user.email+' nie jest przypisany do żadnej osoby w Ustawieniach')}}
