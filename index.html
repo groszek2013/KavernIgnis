@@ -330,6 +330,7 @@ function vPulpit(){
   const rr=avgRate();
   const hr=new Date().getHours(),fn=(U(ME)?.name||'').split(' ')[0];
   return`<div style="margin:2px 0 14px"><h2 style="margin:0">${hr<5||hr>=18?'Dobry wieczór':'Dzień dobry'}${fn&&fn!=='Ja'?', '+esc(fn):''}</h2><div class="mu sm" style="margin-top:2px">${new Date().toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}</div></div>
+  ${S.jobs.some(j=>j.legacy)?'':`<div class="card sum"><h3>Noże z dawnej tabeli</h3><div class="sm" style="margin-bottom:12px">8 noży (KKI-2026-0923 … KKI-2026-01202) czeka na dodanie do ewidencji.</div><button class="btn p full" data-a="legacy">Dodaj 8 noży teraz</button></div>`}
   <div class="qa"><button class="btn p" data-a="newquote">+ Wycena</button><button class="btn" data-a="newjob">+ Praca</button><button class="btn" data-a="newmat">+ Materiał</button><button class="btn" data-a="newclient">+ Klient</button></div>
   <div class="grid">
    <button class="stat" data-a="goprace" data-id="todo" style="text-align:left"><div class="l">Do zrobienia</div><div class="v warn">${jobsOf(STAGE.todo).length}</div><div class="s">czeka na start</div></button>
@@ -556,7 +557,7 @@ const LEGACY=[
 function importLegacy(){let n=0;LEGACY.forEach((x,i)=>{const id='legacy-'+(i+1);if(S.jobs.some(j=>j.id===id))return;
   const j=touch({id,title:`Nóż – ${x[1]}, ${x[2].toLowerCase()}`,type:'noz',kind:'s',status:x[6],certNo:x[0],prodDate:x[5],saleDate:x[7],doneAt:x[7]||'',price:x[4]||'',settle:x[8]||'sale',barterFor:x[8]?'pień pod kowadło':'',
    params:{'Gatunek stali':x[1],'Rękojeść':x[2]},usage:[{id:uid(),matId:null,label:'Materiały (z dawnej tabeli)',amount:1,unit:'kpl.',cost:x[3],t:Date.now(),by:ME}],extras:[],hours:[],pays:[],est:{},created:Date.now(),created_by:ME,legacy:true});S.jobs.push(j);n++});
-  act(`przepisał(a) ${n} noży z dawnej tabeli do ewidencji`);toast(n?`Dodano ${n} noży`:'Te noże już są w aplikacji')}
+  act(`przepisał(a) ${n} noży z dawnej tabeli do ewidencji`);V.f.ew='rej';V.f.q2='2026-Q1';go('wiecej','ew');toast(n?`Dodano ${n} noży`:'Te noże już są w aplikacji')}
 function ewData(){const tab=V.f.ew||'sp',q=V.f.q2||qOf(today());
   if(tab==='sp'){let acc=0;return{title:'Ewidencja sprzedaży – '+qName(q),head:['Lp.','Data sprzedaży','Nr dokumentu','Opis','Wartość','Narastająco'],rows:salesRows().filter(x=>qOf(x.date)===q).map((x,i)=>{acc+=x.val;return[i+1,fdate(x.date),x.no,x.desc,zl(x.val),zl(acc)]})}}
   const yr=q.slice(0,4);return{title:'Rejestr wyrobów '+yr,head:['Nr certyfikatu','Opis','Materiał','Cena','Data produkcji','Data sprzedaży'],rows:live('jobs').filter(j=>(j.kind==='s'||j.certNo||READY.includes(j.status))&&((j.prodDate||j.saleDate||'').slice(0,4)===yr)).sort((a,b)=>(a.prodDate||'').localeCompare(b.prodDate||'')).map(j=>{const c=calc(j);return[j.certNo||'',j.title+(shortDesc(j)?' – '+shortDesc(j):''),zl(c.mat+c.ext+c.petty),c.price?zl(c.price):'',fdate(j.prodDate),fdate(j.saleDate)]})}}
