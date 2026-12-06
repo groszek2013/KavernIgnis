@@ -499,16 +499,17 @@ function vJob(j){
   const est=j.est||{};const sug=sugPrice(j);
   const byU=Object.entries(c.byU).map(([u,h])=>`${esc(uname(u))}: ${nf(h)} h`).join(' · ');
   const jl=S.log.filter(e=>e.ref===j.id).slice(-12).reverse();
-  const jt=V.jt||(j.kind==='z'&&(j.status==='Zapytanie'||j.status==='Wycena')?'w':DONE.includes(j.status)?'s':'r');
-  const jtabs=[['w','1. Wycena'],['r','2. Realizacja'],['s','3. Rozliczenie']];
+  const isQ=j.kind==='z'&&['Zapytanie','Wycena','Odrzucone'].includes(j.status);
+  const jt=isQ?'w':(V.jt&&V.jt!=='w'?V.jt:V.jt==='w'?'d':(DONE.includes(j.status)?'s':'r'));
+  const jtabs=[['r','Realizacja'],['d','Szczegóły'],['s','Rozliczenie']];
   return`<button class="back" data-a="back">‹ ${V.tab==='kal'?'Kalendarz':'Zlecenia'}</button>
   <div class="card">
    <input class="ttl" data-jf="title" value="${esc(j.title)}" placeholder="Nazwa">
    <div class="chips stch" style="flex-wrap:wrap;margin-bottom:0">${sts.map(s=>`<button class="chip ${j.status===s?'on':''}" data-a="status" data-id="${esc(s)}">${esc(s)}</button>`).join('')}</div>
   </div>
   ${j.kind==='s'&&!DONE.includes(j.status)&&!j.del?`<button class="btn p full" data-a="sell" data-id="${j.id}" style="margin:-2px 0 12px">Sprzedaj</button>`:''}
-  <div class="jtabs">${jtabs.map(([k,n])=>`<button class="${jt===k?'on':''}" data-a="jt" data-id="${k}">${n}</button>`).join('')}</div>
-  ${jt==='w'?`<div class="card">
+  ${isQ?`<div class="card sum" style="padding:12px 16px"><b>${j.status==='Odrzucone'?'Wycena odrzucona':'To jest wycena'}</b><div class="sm mu">${j.status==='Odrzucone'?'Klient zrezygnował.':'Uzupełnij parametry, materiały i cenę, wyślij klientowi PDF. Kiedy się zgodzi – kliknij przycisk na dole, a zlecenie przejdzie do realizacji.'}</div></div>`:`<div class="jtabs">${jtabs.map(([k,n])=>`<button class="${jt===k?'on':''}" data-a="jt" data-id="${k}">${n}</button>`).join('')}</div>`}
+  ${jt==='w'||jt==='d'?`<div class="card">
    <div class="two">
     ${fld('Rodzaj',`<select data-jf="type">${opt(S.types.map(x=>[x.id,x.name]),j.type)}</select>`)}
     ${fld('Dla kogo',`<select data-jf="kind">${opt([['z','Zamówienie klienta'],['s','Na stan / do sprzedaży']],j.kind)}</select>`)}
@@ -527,19 +528,19 @@ function vJob(j){
    ${j.type==='noz'?fld('Pochwa w zestawie',`<select data-jf="shKind">${opt([['','bez pochwy'],['Kydex','tak – Kydex'],['Skóra','tak – skóra'],['Drewno','tak – drewno'],['Inna','tak – inna']],j.shKind||'')}</select>`):''}
    <div class="hint">${j.type==='noz'?'Masę gotowego noża wpiszesz w Realizacji, po zrobieniu. ':''}Pola dla każdego rodzaju zmienisz w Ustawieniach (zębatka).</div></div>
 
-  <div class="card"><h3>Wycena</h3>
+  ${isQ?`<div class="card"><h3>Wycena</h3>
    <div class="row" style="margin-bottom:6px"><b class="sp sm">Materiały z magazynu (ceny same się liczą)</b><button class="btn s" data-a="plan">+ Dodaj</button></div>
    ${(j.plan||[]).length?`<table style="margin-bottom:8px">${j.plan.map(p=>`<tr><td>${esc(p.label)}<div class="sm mu">${p.matId?esc(uTxt(p)):'do kupienia'}</div></td><td class="n">${zl(p.cost)}</td><td class="n"><button class="x" data-a="delplan" data-id="${p.id}">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem materiały</td><td class="n">${zl(planSum(j))}</td><td></td></tr></table>
-    ${!(j.usage||[]).length&&j.plan.some(p=>p.matId)?'<button class="btn s" data-a="plan2use" style="margin-bottom:10px">Klient zaakceptował – pobierz te materiały z magazynu</button>':''}`:'<div class="hint">Wybierz stal, rękojeść, gaz, Kydex… z ilością. Nic nie schodzi ze stanu, to tylko wycena.</div>'}
+`:'<div class="hint">Wybierz stal, rękojeść, gaz, Kydex… z ilością. Nic nie schodzi ze stanu, to tylko wycena.</div>'}
    <div class="two">${fld('Inne materiały, ręcznie (zł)',`<input inputmode="decimal" data-je="mat" value="${esc(est.mat||'')}">`)}${fld('Dodatki: pochwa, pudełko… (zł)',`<input inputmode="decimal" data-je="ext" value="${esc(est.ext||'')}">`)}</div>
    <div class="three">${fld('Szacowane godziny',`<input inputmode="decimal" data-je="h" value="${esc(est.h||'')}">`)}${fld('Stawka (zł/h)',`<input inputmode="decimal" data-je="rate" value="${esc(est.rate||'')}" placeholder="${tr?r2(tr):'np. 40'}">`)}${fld('Narzut %',`<input inputmode="decimal" data-je="margin" value="${esc(est.margin||'')}" placeholder="0">`)}</div>
    <div class="row"><div class="sp">Wychodzi: <b id="sug">${zl(sug)}</b></div><button class="btn s" data-a="usesug">Ustaw jako cenę</button></div>
    <div style="margin-top:12px">${fld('Cena uzgodniona z klientem (zł)',`<input inputmode="decimal" data-jf="price" value="${esc(j.price||'')}" style="font-size:18px;font-weight:700">`)}</div>
    ${j.priceBy||j.quoteBy?`<div class="sm" style="margin:-4px 0 10px">${j.priceBy?`Cenę ustalił(a): <b><span class="dot" style="background:${ucol(j.priceBy)}"></span> ${esc(uname(j.priceBy))}</b>`:''}${j.priceBy&&j.quoteBy?' · ':''}${j.quoteBy?`Wycenę ${esc(j.quoteNo||'')} przygotował(a): <b><span class="dot" style="background:${ucol(j.quoteBy)}"></span> ${esc(uname(j.quoteBy))}</b>, ${ftime(j.quoteAt)}`:''}</div>`:''}
    ${j.kind==='z'?'<button class="btn s" data-a="quote">Wycena dla klienta (PDF / wiadomość)</button>':''}
-  </div>
+  </div>`:''}
 
-  ${['Zapytanie','Wycena'].includes(j.status)?`<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-a="qreject" data-id="${j.id}" style="flex:1">Klient zrezygnował</button><button class="btn d" data-a="qdel" data-id="${j.id}" style="flex:1">Usuń wycenę</button></div>`:`<button class="btn full" data-a="jt" data-id="r" style="margin-bottom:12px">Dalej: realizacja ›</button>`}`:''}
+  ${['Zapytanie','Wycena'].includes(j.status)?`<button class="btn p full" data-a="accept" data-id="${j.id}" style="margin-bottom:10px;min-height:52px;font-size:16px">Klient się zgodził – przejdź do realizacji</button><div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-a="qreject" data-id="${j.id}" style="flex:1">Klient zrezygnował</button><button class="btn d" data-a="qdel" data-id="${j.id}" style="flex:1">Usuń wycenę</button></div>`:j.status==='Odrzucone'?`<div class="row" style="margin-bottom:12px;flex-wrap:nowrap"><button class="btn" data-a="status" data-id="Wycena" style="flex:1">Przywróć wycenę</button><button class="btn d" data-a="qdel" data-id="${j.id}" style="flex:1">Usuń</button></div>`:''}`:''}
   ${jt==='r'?`<div class="card"><div class="row"><h3 class="sp">Zużyte materiały</h3><button class="btn s" data-a="use" data-id="job">+ Z magazynu</button></div>
    ${(j.usage||[]).length?`<table>${j.usage.map(u=>`<tr><td>${esc(u.label)}<div class="sm mu">${esc(uTxt(u))}${u.note?' · '+esc(u.note):''} · ${esc(uname(u.by))}</div></td><td class="n">${zl(u.cost)}</td><td class="n"><button class="x" data-a="unuse" data-id="${u.id}" title="Cofnij do magazynu">×</button></td></tr>`).join('')}<tr class="tot"><td>Razem</td><td class="n">${zl(c.mat)}</td><td></td></tr></table>`:'<div class="empty">Dodaj stal, rękojeść, gaz, taśmy, papiery… Ilość zejdzie z magazynu.</div>'}
   </div>
@@ -570,6 +571,7 @@ function vJob(j){
    ${(j.pays||[]).length?`<table>${j.pays.map(p=>`<tr><td>${esc(p.label)}<div class="sm mu">${fdate(p.date)}${p.how?' · '+esc(p.how):''} · ${esc(uname(p.by))}</div></td><td class="n">${zl(p.amt)}</td><td class="n"><button class="x" data-a="delpay" data-id="${p.id}">×</button></td></tr>`).join('')}</table>`:''}
    <div class="row" style="margin-top:8px"><span class="sp">Wpłacono ${zl(c.paid)}</span><b class="${c.rest>0.009?'warn':'ok'}">${c.price?(c.rest>0.009?'zostało '+zl(c.rest):'rozliczone'):'ustal cenę'}</b></div></div>`:''}
 
+  ${(j.plan||[]).length||num((j.est||{}).h)||num((j.est||{}).mat)?(()=>{const pm=planSum(j)+num((j.est||{}).mat)+num((j.est||{}).ext),rm=c.mat+c.sh+c.ext+c.petty,ph=num((j.est||{}).h);return`<div class="card"><h3>Wycena a rzeczywistość</h3><table><tr><th></th><th class="n">Wycena</th><th class="n">Wyszło</th></tr><tr><td>Materiały i dodatki</td><td class="n">${zl(pm)}</td><td class="n ${rm>pm*1.1?'bad':''}">${zl(rm)}</td></tr><tr><td>Godziny pracy</td><td class="n">${nf(ph)} h</td><td class="n ${c.hours>ph*1.1&&ph?'bad':''}">${nf(c.hours)} h</td></tr></table>${j.quoteNo?`<div class="sm mu" style="margin-top:6px">Wycena ${esc(j.quoteNo)}${j.quoteAt?' z '+ftime(j.quoteAt):''} · <button class="em" data-a="quote">pokaż PDF</button></div>`:''}</div>`})():''}
   <div class="card sum"><h3>Rozliczenie</h3>
    ${!c.price?`<div class="card" style="background:#2a1a0c;border-color:#7a5a1d;padding:12px;margin-bottom:10px"><b class="warn">Nie ma ceny.</b><div class="sm">Dlatego wychodzi na minusie – liczą się tylko koszty. Wpisz cenę dla klienta:</div><input inputmode="decimal" data-jf="price" placeholder="cena w zł" style="margin-top:8px"></div>`:''}
    <table>
@@ -701,6 +703,21 @@ function ewPrint(){const d=ewData();const html=ewDocHTML(d);
    o.querySelector('#pr').onclick=()=>{$('#print').innerHTML=html.replace('width:794px;min-height:1123px','width:100%');try{window.print()}catch(e){toast('Drukowanie działa w wersji na telefonie')}};
    o.querySelector('#pdf').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;btn.textContent='Robię PDF…';try{const blob=await htmlToPDF(html);const name=d.title.replace(/[^\p{L}\d ]/gu,' ').replace(/\s+/g,' ').trim()+'.pdf';const file=new File([blob],name,{type:'application/pdf'});
      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:d.title})}catch(x){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast('PDF zapisany w Pobranych')}}catch(err){toast('Nie udało się zrobić PDF')}btn.disabled=false;btn.textContent='Zapisz PDF'}})}
+function dlgConvert(m){const others=live('mats').filter(x=>x.mode==='qty'&&x.id!==m.id&&catGroup(x.cat)===catGroup(m.cat));
+  modal(`<h2>Potnij / przerób</h2><div class="sm mu" style="margin:-8px 0 12px">Z: <b>${esc(m.name)}</b> · na stanie ${nf(m.qty)} ${esc(m.unit)}</div>
+  ${fld('Ile zużywasz ('+esc(m.unit)+')',`<input name="n" inputmode="decimal" value="1">`)}
+  ${fld('Na co',`<select name="to"><option value="__new">+ nowy materiał…</option>${others.map(x=>`<option value="${x.id}" ${x.name==='Paski '+m.name?'selected':''}>${esc(x.name)} (${nf(x.qty)} ${esc(x.unit)})</option>`).join('')}</select>`)}
+  <div id="nw">${fld('Nazwa nowego materiału',`<input name="nn" value="${esc('Paski '+m.name)}">`)}<div class="two">${fld('Jednostka',`<select name="nu">${opt(UNITS,'szt')}</select>`)}${fld('Podkategoria',catSelect('nc',m.cat))}</div></div>
+  ${fld('Ile wyszło',`<input name="out" inputmode="decimal" placeholder="np. 10">`)}<div class="chips">${[6,8,10,12].map(x=>`<button class="chip" data-q="${x}">${x}</button>`).join('')}</div>
+  <div class="sm" id="info"></div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-a="close">Anuluj</button><span class="sp"></span><button class="btn p" id="ok">Zapisz</button></div>`,o=>{
+   const up=()=>{o.querySelector('#nw').style.display=mv(o,'to').value==='__new'?'':'none';const n=num(mv(o,'n').value),out=num(mv(o,'out').value);o.querySelector('#info').innerHTML=n&&out?`Koszt 1 szt.: <b>${zl(n*num(m.unitCost)/out)}</b> · ${esc(m.name)}: ${nf(m.qty)} → ${nf(m.qty-n)} ${esc(m.unit)}`:''};
+   o.querySelectorAll('input,select').forEach(i=>{i.oninput=up;i.onchange=up});o.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{mv(o,'out').value=b.dataset.q;up()});up();
+   o.querySelector('#ok').onclick=()=>{const n=num(mv(o,'n').value),out=num(mv(o,'out').value);if(!n||!out)return toast('Wpisz ile zużywasz i ile wyszło');const cost=n*num(m.unitCost);
+    let t=mv(o,'to').value==='__new'?null:M(mv(o,'to').value);
+    if(!t){t=touch({id:uid(),cat:mv(o,'nc').value,mode:'qty',name:mv(o,'nn').value.trim()||('Paski '+m.name),qty:0,unit:mv(o,'nu').value,unitCost:0,min:0,created:Date.now()});S.mats.push(t)}
+    const oldV=num(t.qty)*num(t.unitCost);t.qty=r2(num(t.qty)+out);t.unitCost=(Math.max(0,oldV)+cost)/t.qty;m.qty=r2(num(m.qty)-n);touch(t);touch(m);closeModal();
+    act(`pociął(ęła): ${nf(n)} ${m.unit} ${m.name} → ${nf(out)} ${t.unit} ${t.name}`);toast(`${t.name}: +${nf(out)} ${t.unit}`)}})}
 function dlgSell(j){if(!j)return;const cl=live('clients').sort((a,b)=>a.name.localeCompare(b.name));
   modal(`<h2>Sprzedaż</h2><div class="sm mu" style="margin:-8px 0 14px">${esc(j.certNo?j.certNo+' · ':'')}${esc(j.title)}</div>
   <div class="two">${fld('Data sprzedaży',`<input type="date" name="date" value="${today()}">`)}${fld('Cena (zł)',`<input name="price" inputmode="decimal" value="${esc(j.price||'')}">`)}</div>
@@ -864,7 +881,7 @@ function dlgMatView(m){const isP=m.mode==='piece';
   :`${fld('Nazwa',`<input name="name" value="${esc(m.name)}">`)}
    <div class="three">${fld('Na stanie',`<input name="qty" inputmode="decimal" value="${esc(m.qty)}">`)}${fld('Jednostka',`<select name="unit">${opt(UNITS,m.unit)}</select>`)}${fld('Koszt za jedn. (zł)',`<input name="unitCost" inputmode="decimal" value="${esc(r2(m.unitCost)||'')}">`)}</div>
    ${fld('Ostrzegaj poniżej',`<input name="min" inputmode="decimal" value="${esc(m.min||'')}">`)}
-   <div class="card" style="background:var(--bg)"><h3>Dokup</h3><div class="three">${fld('Ilość',`<input name="bq" inputmode="decimal">`)}${fld('Zapłaciłem zł',`<input name="bp" inputmode="decimal">`)}${fld('Data',`<input name="bd" type="date" value="${today()}">`)}</div><button class="btn s" data-a="restock">Dodaj do stanu</button></div>`}
+   <div class="card" style="background:var(--bg)"><h3>Dokup</h3><div class="three">${fld('Ilość',`<input name="bq" inputmode="decimal">`)}${fld('Zapłaciłem zł',`<input name="bp" inputmode="decimal">`)}${fld('Data',`<input name="bd" type="date" value="${today()}">`)}</div><button class="btn s" data-a="restock">Dodaj do stanu</button></div><button class="btn s full" data-a="convert" style="margin-bottom:12px">Potnij / przerób (np. arkusz → paski)</button>`}
   <div class="two">${fld('Dostawca',`<input name="supplier" value="${esc(m.supplier||'')}">`)}${fld('Kategoria',catSelect('cat',m.cat))}</div>
   ${fld('Uwagi',`<input name="note" value="${esc(m.note||'')}">`)}
   ${hist.length?`<h3>Gdzie poszło</h3><table>${hist.map(({u,j})=>`<tr><td>${esc(j.title)}<div class="sm mu">${ftime(u.t)} · ${esc(uname(u.by))}</div></td><td class="n">${esc(uTxt(u))}</td><td class="n">${zl(u.cost)}</td></tr>`).join('')}</table>`:''}
@@ -1080,12 +1097,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'delh':if(j)ask('Usunąć ten wpis godzin?',()=>{const h=j.hours.find(x=>x.id===id);j.hours=j.hours.filter(x=>x.id!==id);touch(j);V.keep=true;act(`usunął(ęła) wpis ${nf(h.h)} h (${U(h.who)?.name}) → ${j.title}`,j.id)});break;
   case'pay':dlgPay(j,id);break;
   case'delpay':if(j)ask('Usunąć tę wpłatę?',()=>{const p=j.pays.find(x=>x.id===id);j.pays=j.pays.filter(x=>x.id!==id);touch(j);V.keep=true;act(`usunął(ęła) wpłatę ${zl(p.amt)} → ${j.title}`,j.id)});break;
+  case'accept':{const jj=J(id);if(!jj)break;jj.status='Uzgodnione';touch(jj);V.jt='r';act('klient się zgodził: '+jj.title,jj.id,null,{quiet:true});
+    if((jj.plan||[]).some(p=>p.matId)&&!(jj.usage||[]).length)ask('Pobrać z magazynu materiały zaplanowane w wycenie? (Możesz to zrobić też później albo wpisywać na bieżąco)',()=>{jj.plan.filter(p=>p.matId&&M(p.matId)&&!M(p.matId).used&&!M(p.matId).del).forEach(p=>useMat(jj,'usage',p.matId,p.unit==='mm²'?p.cutL:p.amount,p.whole,'z wyceny',p.unit==='mm²'?p.cutW:0));act('pobrał(a) materiały z wyceny · '+jj.title,jj.id)});
+    render();toast('Zlecenie w realizacji');}break;
   case'qdel':{const jj=J(id);if(jj)ask('Usunąć „'+jj.title+'”? Nie da się tego cofnąć.',()=>{[...(jj.usage||[])].forEach(u=>unuse(jj,'usage',u.id));[...(jj.shUse||[])].forEach(u=>unuse(jj,'shUse',u.id));jj.del=true;touch(jj);act('usunął(ęła): '+jj.title,jj.id,null,{quiet:true});if(V.id)go('prace');else render()})}break;
   case'qreject':{const jj=J(id);if(jj){jj.status='Odrzucone';touch(jj);act('klient zrezygnował: '+jj.title,jj.id,null,{quiet:true});toast('Przeniesione do „Zakończone” jako odrzucone');go('prace')}}break;
   case'deljob':if(j)ask('Usunąć „'+j.title+'”? Materiały wrócą do magazynu.',()=>{[...j.usage].forEach(u=>unuse(j,'usage',u.id));[...(j.shUse||[])].forEach(u=>unuse(j,'shUse',u.id));j.del=true;touch(j);act('usunął(ęła) pracę: '+j.title,j.id,null,{quiet:true});go('prace')});break;
   case'delclient':{const c=C(V.id);if(c)ask('Usunąć klienta '+c.name+'? Jego prace zostaną.',()=>{c.del=true;touch(c);act('usunął(ęła) klienta: '+c.name,null,null,{quiet:true});go('klienci')});}break;
   case'delmat':if(mat)ask('Usunąć '+matLabel(mat)+' z magazynu?',()=>{mat.del=true;touch(mat);closeModal();act('usunął(ęła) z magazynu: '+matLabel(mat))});break;
   case'unused':if(mat){mat.used=false;if(mat.restL)mat.L=mat.restL;touch(mat);closeModal();act('przywrócił(a) na stan: '+matLabel(mat))}break;
+  case'convert':if(mat)dlgConvert(mat);break;
   case'restock':if(mat){const ov2=b.closest('.ov');const q=num(mv(ov2,'bq').value),p=num(mv(ov2,'bp').value);if(!q)return toast('Wpisz ilość');
     const oldV=num(mat.qty)*num(mat.unitCost);mat.qty=r2(num(mat.qty)+q);if(p)mat.unitCost=(Math.max(0,oldV)+p)/Math.max(mat.qty,q);touch(mat);if(p)buy(mat.name+' '+nf(q)+' '+mat.unit,p,mv(ov2,'bd').value,mat.supplier,'mat',mat.id);closeModal();act(`dokupił(a): ${mat.name} +${nf(q)} ${mat.unit}${p?' za '+zl(p):''}`)}break;
   case'expense':dlgExpense();break;
